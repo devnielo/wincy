@@ -27,7 +27,8 @@ const es: Dict = {
   hero: {
     title: "Historial del portapapeles para Windows, a golpe de tecla.",
     lead: "Wincy guarda un historial de lo que copias. Pulsa Alt+V y se abre junto al puntero del ratón: escribe un par de letras, pulsa Intro y se pega donde estabas trabajando.",
-    download: "Descargar para Windows",
+    download: "Consíguelo en Microsoft Store",
+    exe: "Descargar .exe",
     github: "Ver en GitHub",
     facts: ["Windows 10 y 11", "Gratis y de código abierto (MIT)", "Sin permisos de administrador"],
     tryIt: "Pruébalo: escribe para filtrar, Tab cambia el tipo e Intro pega.",
@@ -216,13 +217,13 @@ const es: Dict = {
     steps: [
       {
         fragment: "download",
-        title: "Descarga el instalador",
-        body: "Descarga el instalador de la última versión. Es un único archivo .exe.",
+        title: "Consigue Wincy",
+        body: "Desde Microsoft Store se instala sin avisos y se mantiene actualizado solo. También puedes descargar el instalador (.exe) directamente.",
       },
       {
         fragment: "smartscreen",
         title: "Si aparece SmartScreen",
-        body: "Wincy todavía no tiene un certificado de firma de código (son de pago), así que Windows puede mostrar «Windows protegió su PC». Haz clic en Más información y luego en Ejecutar de todas formas.",
+        body: "Solo con el .exe. Todavía no está firmado, así que Windows puede mostrar «Windows protegió su PC». Haz clic en Más información y luego en Ejecutar de todas formas.",
       },
       {
         fragment: "startup",
@@ -235,7 +236,6 @@ const es: Dict = {
         body: "Copia un par de cosas y pulsa Alt+V. Wincy vive en la bandeja del sistema: haz clic en su icono para abrir la paleta, o con el botón derecho para ver más opciones.",
       },
     ],
-    link: "Descargar el instalador",
     note: [
       "Todavía no está en winget. ¿Prefieres no instalar nada? Descarga el ",
       ".zip portable",
@@ -283,7 +283,7 @@ const es: Dict = {
       },
       {
         q: "¿Cómo se actualiza?",
-        a: "Wincy busca versiones nuevas en GitHub Releases al arrancar y te avisa cuando hay una. La instalas con un clic en Ajustes; las actualizaciones van firmadas y se verifican antes de instalarse. Puedes desactivar la comprobación. La versión portable no puede sustituirse a sí misma: abre la página de descarga y cambias tú el wincy.exe.",
+        a: "Wincy busca versiones nuevas en GitHub Releases al arrancar y te avisa cuando hay una. La instalas con un clic en Ajustes; las actualizaciones van firmadas y se verifican antes de instalarse. Puedes desactivar la comprobación. La versión portable no puede sustituirse a sí misma: abre la página de descarga y cambias tú el wincy.exe. Si lo instalaste desde Microsoft Store, lo actualiza la Tienda.",
       },
       {
         q: "¿Por qué Windows me avisa al instalarlo?",
@@ -302,7 +302,7 @@ const es: Dict = {
   cta: {
     title: "Dale memoria a tu portapapeles.",
     body: "Instálalo, copia un par de cosas y pulsa Alt+V.",
-    smartscreen: "Si aparece SmartScreen:",
+    smartscreen: "Con el .exe, si aparece SmartScreen:",
   },
   footer: {
     license: "Gratis y de código abierto con licencia MIT.",

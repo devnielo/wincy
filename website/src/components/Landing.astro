@@ -18,6 +18,7 @@ import {
   Plus,
   Search,
   Settings,
+  Store,
   Trash,
   Type,
   Volume2,
@@ -26,12 +27,11 @@ import {
 } from "@lucide/astro";
 import { getRelativeLocaleUrl } from "astro:i18n";
 import Base from "../layouts/Base.astro";
-import GitHubMark from "./GitHubMark.astro";
 import Keys from "./Keys.astro";
 import Palette from "./Palette.astro";
 import Logo from "./Logo.astro";
 import Row from "./Row.astro";
-import { DOWNLOAD_URL, INSTALLER, INSTALLER_URL, PORTABLE_URL, REPO_URL, SUPPORT_URL, VERSION } from "../consts";
+import { DOWNLOAD_URL, INSTALLER, INSTALLER_URL, PORTABLE_URL, REPO_URL, STORE_URL, SUPPORT_URL, VERSION } from "../consts";
 import { dictionaries, type Lang } from "../i18n";
 
 const { lang } = Astro.props as { lang: Lang };
@@ -60,13 +60,13 @@ const facts = [`v${VERSION}`, ...t.hero.facts];
         <div class="hero-side">
           <p class="hero-lead">{t.hero.lead}</p>
           <div class="actions">
-            <a class="btn btn-primary" href={INSTALLER_URL}>
-              <Download size={18} aria-hidden="true" />
+            <a class="btn btn-primary" href={STORE_URL}>
+              <Store size={18} aria-hidden="true" />
               {t.hero.download}
             </a>
-            <a class="btn btn-quiet" href={REPO_URL} aria-label={t.hero.github}>
-              <GitHubMark size={18} />
-              <span class="label">{t.hero.github}</span>
+            <a class="btn btn-quiet" href={INSTALLER_URL} aria-label={t.hero.exe}>
+              <Download size={18} aria-hidden="true" />
+              <span class="label">{t.hero.exe}</span>
             </a>
           </div>
           <ul class="facts">{facts.map((f) => <li>{f}</li>)}</ul>
@@ -280,8 +280,12 @@ const facts = [`v${VERSION}`, ...t.hero.facts];
               <div class="step-visual">
                 {s.fragment === "download" && (
                   <div class="step-download">
-                    <a class="btn btn-primary" href={INSTALLER_URL}>
-                      {t.install.link}
+                    <a class="btn btn-primary" href={STORE_URL}>
+                      <Store size={16} aria-hidden="true" />
+                      Microsoft Store
+                    </a>
+                    <a class="btn btn-quiet" href={INSTALLER_URL}>
+                      {t.hero.exe}
                       <ArrowRight size={16} class="arrow" aria-hidden="true" />
                     </a>
                     <span class="file">
@@ -390,9 +394,13 @@ const facts = [`v${VERSION}`, ...t.hero.facts];
           <h2 id="cta-title">{t.cta.title}</h2>
           <p class="close-lead">{t.cta.body}</p>
           <div class="actions">
-            <a class="btn btn-primary" href={INSTALLER_URL}>
-              <Download size={18} aria-hidden="true" />
+            <a class="btn btn-primary" href={STORE_URL}>
+              <Store size={18} aria-hidden="true" />
               {t.hero.download}
+            </a>
+            <a class="btn btn-quiet" href={INSTALLER_URL} aria-label={t.hero.exe}>
+              <Download size={18} aria-hidden="true" />
+              <span class="label">{t.hero.exe}</span>
             </a>
           </div>
           <ul class="facts">{facts.map((f) => <li>{f}</li>)}</ul>

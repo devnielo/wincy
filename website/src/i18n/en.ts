@@ -43,7 +43,8 @@ const en = {
   hero: {
     title: "Clipboard history for Windows, one shortcut away.",
     lead: "Wincy keeps a history of what you copy. Press Alt+V and it opens next to your mouse pointer: type a few letters, press Enter, and it's pasted where you were working.",
-    download: "Download for Windows",
+    download: "Get it from Microsoft Store",
+    exe: "Download .exe",
     github: "View on GitHub",
     facts: ["Windows 10 and 11", "Free and open source (MIT)", "No admin rights needed"],
     tryIt: "Try it: type to filter, Tab changes the type, Enter pastes.",
@@ -232,13 +233,13 @@ const en = {
     steps: [
       {
         fragment: "download",
-        title: "Download the installer",
-        body: "Download the installer for the latest version. It's a single .exe file.",
+        title: "Get Wincy",
+        body: "From the Microsoft Store it installs without warnings and keeps itself up to date. You can also download the installer (.exe) directly.",
       },
       {
         fragment: "smartscreen",
         title: "If SmartScreen appears",
-        body: "Wincy doesn't have a paid code-signing certificate yet, so Windows may show “Windows protected your PC”. Click More info, then Run anyway.",
+        body: "Only with the .exe. It isn't code-signed yet, so Windows may show “Windows protected your PC”. Click More info, then Run anyway.",
       },
       {
         fragment: "startup",
@@ -251,7 +252,6 @@ const en = {
         body: "Copy a few things, then press Alt+V. Wincy lives in the system tray: click its icon to open the palette, or right-click it for more options.",
       },
     ],
-    link: "Download the installer",
     note: [
       "Not on winget yet. Rather not install? Download the ",
       "portable .zip",
@@ -299,7 +299,7 @@ const en = {
       },
       {
         q: "How do updates work?",
-        a: "Wincy checks GitHub Releases when it starts and tells you when a new version is out. You install it with one click in Settings; updates are signed and verified before they install. You can turn the check off. The portable version can't replace itself: it opens the download page, and you swap in the new wincy.exe.",
+        a: "Wincy checks GitHub Releases when it starts and tells you when a new version is out. You install it with one click in Settings; updates are signed and verified before they install. You can turn the check off. The portable version can't replace itself: it opens the download page, and you swap in the new wincy.exe. If you installed it from the Microsoft Store, the Store updates it.",
       },
       {
         q: "Why does Windows warn me when I install it?",
@@ -318,7 +318,7 @@ const en = {
   cta: {
     title: "Give your clipboard a memory.",
     body: "Install it, copy a few things, then press Alt+V.",
-    smartscreen: "If SmartScreen appears:",
+    smartscreen: "With the .exe, if SmartScreen appears:",
   },
   footer: {
     license: "Free and open source under the MIT License.",

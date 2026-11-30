@@ -44,13 +44,17 @@
 
 ## Install
 
+**Microsoft Store (recommended):** [Wincy Clipboard](https://apps.microsoft.com/detail/9N0HTLPQMKCT). It installs without SmartScreen warnings and the Store keeps it up to date.
+
+**Or the installer from GitHub:**
+
 1. Download the latest installer (`*_x64-setup.exe`) from [Releases](https://github.com/devnielo/wincy/releases/latest).
 2. Run it. It installs for your user only; no administrator rights needed.
 3. Wincy starts in the system tray. Press <kbd>Alt</kbd>+<kbd>V</kbd>.
 
 > **"Windows protected your PC"?** The installer is not signed with a paid code-signing certificate yet, so SmartScreen may warn about it. Click **More info → Run anyway**. If you prefer, [build it yourself](#build-from-source).
 
-Wincy checks for updates on startup (you can turn this off in Settings). Updates are signed and verified before they are installed.
+The GitHub version checks for updates on startup (you can turn this off in Settings). Updates are signed and verified before they are installed.
 
 Requires Windows 10 or 11 (x64). WebView2 is already part of Windows 10/11.
 

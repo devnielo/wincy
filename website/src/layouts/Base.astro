@@ -9,7 +9,7 @@ import GitHubMark from "../components/GitHubMark.astro";
 import Logo from "../components/Logo.astro";
 // The app's accent palette (light, dark), so the site offers exactly the app's colours.
 import { ACCENTS } from "../../../src/lib/accent";
-import { REPO_URL, DOWNLOAD_URL, SUPPORT_URL } from "../consts";
+import { REPO_URL, STORE_URL, SUPPORT_URL } from "../consts";
 import { dictionaries, type Lang } from "../i18n";
 
 const { lang } = Astro.props as { lang: Lang };
@@ -154,8 +154,8 @@ const sections = [
           <a class="icon-btn support-btn" href={SUPPORT_URL} aria-label={t.footer.support} title={t.footer.support}>
             <CoffeeMark />
           </a>
-          <a class="btn btn-primary btn-sm header-download" href={DOWNLOAD_URL}>
-            <span class="label-long">{t.hero.download}</span>
+          <a class="btn btn-primary btn-sm header-download" href={STORE_URL}>
+            <span class="label-long">Microsoft Store</span>
             <span class="label-short">{t.nav.download}</span>
           </a>
           <button type="button" class="icon-btn menu-btn" popovertarget="site-menu" aria-label={t.nav.menu}>
