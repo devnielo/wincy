@@ -30,21 +30,18 @@ In the SignPath web app for the organization they create for you:
    ```xml
    <?xml version="1.0" encoding="utf-8"?>
    <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
-     <parameters>
-       <parameter name="version" />
-     </parameters>
      <zip-file>
-       <pe-file path="Wincy_${version}_x64-setup.exe" product-name="Wincy" product-version="${version}">
+       <pe-file path="Wincy_*_x64-setup.exe" product-name="Wincy">
          <authenticode-sign />
        </pe-file>
-       <pe-file path="wincy.exe" product-name="Wincy" product-version="${version}">
+       <pe-file path="wincy.exe" product-name="Wincy">
          <authenticode-sign />
        </pe-file>
      </zip-file>
    </artifact-configuration>
    ```
 
-   The workflow passes `version` (the tag without `v`). If SignPath rejects the product version, open the installer's (or `wincy.exe`'s) Properties → Details and match what it shows. The release fails if `wincy.exe` comes back unsigned, so a configuration that only lists the installer must be updated before signing is turned on.
+   `<parameters>` (to pin the exact version) is not available on the Foundation subscription, so the installer name uses a wildcard and only the product name is enforced. If SignPath rejects the product name, open the installer's (or `wincy.exe`'s) Properties → Details and match what it shows. The release fails if `wincy.exe` comes back unsigned, so a configuration that only lists the installer must be updated before signing is turned on.
 5. **API token:** create a CI user with the *submitter* role on the project and generate an API token for it.
 
 ## 3. Configure GitHub

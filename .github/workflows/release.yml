@@ -90,8 +90,6 @@ jobs:
           # Every release needs a manual approval in SignPath; give the approver an hour.
           wait-for-completion-timeout-in-seconds: 3600
           output-artifact-directory: signed
-          parameters: |
-            version: ${{ toJSON(env.VERSION) }}
 
       # Portable zip, both flows: the bare exe plus the empty "portable" marker that keeps data next to it.
       - name: Package portable zip
