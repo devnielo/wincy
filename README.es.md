@@ -46,6 +46,8 @@
 
 **Microsoft Store (recomendado):** [Wincy Clipboard](https://apps.microsoft.com/detail/9N0HTLPQMKCT). Se instala sin avisos de SmartScreen y la Tienda lo mantiene actualizado.
 
+Para equipos Windows administrados, consulta la [guía de despliegue con Microsoft Intune](docs/STORE.md#microsoft-intune).
+
 **O el instalador de GitHub:**
 
 1. Descarga el instalador más reciente (`*_x64-setup.exe`) desde [Releases](https://github.com/devnielo/wincy/releases/latest).

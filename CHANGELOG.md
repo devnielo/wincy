@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-02
+
+### Fixed
+
+- The Microsoft Store package now builds Wincy with its interface embedded. This fixes the WebView2 “localhost refused to connect” page when opening the clipboard history offline.
+
 ### Added
 
 - Microsoft Store package (**Wincy Clipboard**): releases also build an unsigned MSIX (`packaging/msix/build.ps1`, workflow artifact `msix`) for Partner Center. Wincy is now [in the Microsoft Store](https://apps.microsoft.com/detail/9N0HTLPQMKCT), and the website and README link to it first. In the Store version, updates come from the Microsoft Store (no update check) and **Launch at startup** uses the Windows startup task; the installer and portable versions are unchanged. See `docs/STORE.md`.
@@ -66,7 +72,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Settings: shortcut, history size, launch at startup, paste directly, capture images, theme, language (English, Spanish).
 - Signed auto-updates from GitHub Releases.
 
-[Unreleased]: https://github.com/devnielo/wincy/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/devnielo/wincy/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/devnielo/wincy/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/devnielo/wincy/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/devnielo/wincy/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/devnielo/wincy/compare/v0.1.0...v0.2.0

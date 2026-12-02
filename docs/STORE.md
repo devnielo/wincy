@@ -12,6 +12,17 @@ Wincy is published in the Microsoft Store as **Wincy Clipboard**. The Store pack
 
 These values are in [`packaging/msix/AppxManifest.xml`](../packaging/msix/AppxManifest.xml). If Partner Center ever shows different ones (Product management → Product identity), change the manifest to match.
 
+## Microsoft Intune
+
+After the corrected package is published, Intune administrators can assign the Store listing to a pilot group of managed x64 Windows PCs.
+
+1. In the Intune admin center, go to **Apps → All apps → Create → Microsoft Store app (new)**. Search for **Wincy Clipboard** and confirm the publisher **devnielo** and product ID **9N0HTLPQMKCT**.
+2. Use the install context supported by the catalog entry for your enrollment type. The [Store catalog manifest](https://storeedgefd.dsx.mp.microsoft.com/v9.0/packageManifests/9N0HTLPQMKCT) lists user scope. Start with a Microsoft Entra joined pilot PC. Assign **Available for enrolled devices** to a user group for Company Portal installation, or **Required** for automatic installation. [Microsoft’s Intune deployment guide](https://learn.microsoft.com/en-us/intune/app-management/deployment/add-microsoft-store)
+3. Ensure the Microsoft Edge WebView2 Evergreen Runtime is installed and permitted by your application control policy. The Store and runtime need their normal deployment and servicing connectivity. Wincy's clipboard interface loads from its executable and requires no local web server or inbound firewall rule. [Microsoft’s WebView2 enterprise guide](https://learn.microsoft.com/en-us/deployedge/webview2-enterprise)
+4. In the pilot user's session, run `Get-AppxPackage devnielo.WincyClipboard | Select-Object Version, PackageFamilyName`. For this fix, expect version **0.3.1.0** or later and family **devnielo.WincyClipboard_8q73s18pta7yt**. Launch Wincy Clipboard from Start, copy a sample phrase in Notepad, press **Alt+V**, search for the phrase and paste it back. Repeat offline after installation. **Settings → Copy diagnostics** should identify the Store build.
+
+If a corrected build still fails only on managed PCs, record the installed version, exact failing URL or error code, and any matching AppLocker or Code Integrity event for IT. Keep clipboard/DLP and application control policies in force during the pilot. [Microsoft’s WebView2 troubleshooting guide](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/measures)
+
 ## How the Store build differs
 
 The same `wincy.exe` runs everywhere. When it starts inside the Store package (it has a package identity), it reports `Status.store = true` and:
@@ -32,11 +43,12 @@ gh run download <run-id> -n msix
 To build it locally (Windows, PowerShell):
 
 ```powershell
-pnpm tauri build                                  # or: pnpm build; cd src-tauri; cargo build --release
 ./packaging/msix/build.ps1 -Version X.Y.Z         # -> src-tauri/target/msix/Wincy_X.Y.Z.0_x64.msix
 ```
 
-`build.ps1` takes `-Version X.Y.Z` (a leading `v` is fine), `-Exe` (default `src-tauri/target/release/wincy.exe`) and `-OutDir` (default `src-tauri/target/msix`). It stages `wincy.exe` and the logos from `src-tauri/icons`, writes the version as `X.Y.Z.0` (the Store requires the fourth part to be `0`), builds `resources.pri` (en-US default, es-ES) with `makepri` and packs with `makeappx`. It uses the newest Windows SDK in `C:\Program Files (x86)\Windows Kits\10\bin`, or, without one, downloads the `Microsoft.Windows.SDK.BuildTools` NuGet package into `%TEMP%\wincy-sdk-buildtools`.
+`build.ps1` runs `pnpm tauri build --no-bundle` to compile the app with its production frontend embedded. To package an existing production build, pass `-Exe path/to/wincy.exe`. The script checks the executable for the frontend before packaging it. A plain `cargo build --release` can still target the Vite development server.
+
+`-Version` accepts `X.Y.Z` or `vX.Y.Z`. `-OutDir` defaults to `src-tauri/target/msix`. The script stages `wincy.exe` and the logos from `src-tauri/icons`, writes the version as `X.Y.Z.0` (the Store requires the fourth part to be `0`), builds `resources.pri` (en-US default, es-ES) with `makepri` and packs with `makeappx`. It uses the newest Windows SDK in `C:\Program Files (x86)\Windows Kits\10\bin`, or, without one, downloads the `Microsoft.Windows.SDK.BuildTools` NuGet package into `%TEMP%\wincy-sdk-buildtools`.
 
 ### Trying the Store build before uploading
 
@@ -54,6 +66,21 @@ Check: Settings → Updates shows the Store line, **Launch at startup** adds "Wi
 ## Submitting a version
 
 The Store accepts each package version only once, and every update needs a higher one, so each submission is a new tagged release.
+
+### Automatic submission from GitHub Actions
+
+The **Release** workflow can send its verified MSIX to Partner Center for certification when you push a version tag. For example, tag the commit containing the 0.3.1 fix and this workflow as `v0.3.1`. The Store submission starts after packaging, even while the GitHub release is still a draft.
+
+Configure this once for the published **Wincy Clipboard** listing:
+
+1. In Partner Center, associate your Microsoft Entra tenant under **Account settings**. In **User management → Microsoft Entra applications**, add the application used by GitHub Actions and assign the **Manager** role required by the submission API. Copy its tenant and client IDs. Find the seller ID under **Account settings → Organization profile → Identifiers**. [Microsoft's GitHub Actions setup](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/github-actions)
+2. In the Entra app registration, create a client secret. In the repository's **Settings → Secrets and variables → Actions**, save its **value** as the repository secret `PARTNER_CENTER_CLIENT_SECRET`. Rotate it before expiry.
+3. Under **Variables**, add `PARTNER_CENTER_SELLER_ID` and `PARTNER_CENTER_CLIENT_ID`. Add `PARTNER_CENTER_TENANT_ID` last to enable submission for future release runs. Without that variable the workflow still produces the MSIX for manual upload.
+4. Choose automatic publication after certification in the Store submission settings if you want the update to reach users without a manual release. Store-installed copies receive published updates according to the device's Store update policy.
+
+Check **Actions → Release → submit-store** for the upload result and **Partner Center → Wincy Clipboard** for certification and availability. If an existing submission is open, the job stops before uploading. Review that submission in Partner Center. If it already contains this version, track its certification there. Otherwise, when the listing is ready, use **Re-run failed jobs** on the same release run to submit the retained MSIX.
+
+### Manual submission
 
 1. Cut the release as in [RELEASING.md](RELEASING.md) and download the **msix** artifact.
 2. [Partner Center](https://partner.microsoft.com/dashboard) → Apps and games → **Wincy Clipboard** → **Start update** (the first time: **Start your submission**).

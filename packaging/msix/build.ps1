@@ -3,7 +3,7 @@
 # Output: <OutDir>\Wincy_X.Y.Z.0_x64.msix
 param(
   [Parameter(Mandatory)][string]$Version, # X.Y.Z (a leading "v" is ignored)
-  [string]$Exe = "$PSScriptRoot\..\..\src-tauri\target\release\wincy.exe",
+  [string]$Exe, # Prebuilt production executable (e.g. the signed copy in CI)
   [string]$OutDir = "$PSScriptRoot\..\..\src-tauri\target\msix"
 )
 $ErrorActionPreference = 'Stop'
@@ -41,7 +41,25 @@ function Invoke-Tool([string]$Path, [string[]]$ToolArgs) {
   if ($LASTEXITCODE) { throw "$(Split-Path $Path -Leaf) failed with exit code $LASTEXITCODE" }
 }
 
+if (-not $Exe) {
+  Push-Location "$PSScriptRoot\..\.."
+  try {
+    Invoke-Tool 'pnpm' @('tauri', 'build', '--no-bundle')
+    $metadata = cargo metadata --format-version 1 --no-deps --manifest-path src-tauri/Cargo.toml
+    if ($LASTEXITCODE) { throw 'Could not locate the Cargo build output' }
+    $Exe = Join-Path ($metadata | ConvertFrom-Json).target_directory 'release\wincy.exe'
+  } finally {
+    Pop-Location
+  }
+}
 if (-not (Test-Path $Exe -PathType Leaf)) { throw "wincy.exe not found: $Exe" }
+# Tauri embeds Vite's asset paths as lookup keys in the production executable.
+# The development URL can occur in both builds, so checking for "localhost" is insufficient.
+$exeBytes = [IO.File]::ReadAllBytes((Resolve-Path $Exe).Path)
+$image = [Text.Encoding]::ASCII.GetString($exeBytes)
+if ($image -cnotmatch '/assets/index-[\w-]+\.js' -or $image -cnotmatch '/assets/index-[\w-]+\.css') {
+  throw "Missing embedded Wincy frontend in $Exe. Rebuild with pnpm tauri build --no-bundle."
+}
 $bin = Find-SdkBin
 Write-Host "Using SDK tools in $bin"
 
@@ -52,7 +70,7 @@ $work = Join-Path $OutDir 'work'
 Remove-Item $stage, $work -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory "$stage\Assets", $work | Out-Null
 
-Copy-Item $Exe "$stage\wincy.exe"
+[IO.File]::WriteAllBytes("$stage\wincy.exe", $exeBytes)
 foreach ($logo in 'Square44x44Logo.png', 'Square150x150Logo.png', 'StoreLogo.png') {
   Copy-Item "$PSScriptRoot\..\..\src-tauri\icons\$logo" "$stage\Assets\$logo"
 }

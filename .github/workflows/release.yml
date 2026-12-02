@@ -35,7 +35,10 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       - name: Read version from tag
-        run: '"VERSION=$($env:GITHUB_REF_NAME.TrimStart(''v''))" >> $env:GITHUB_ENV'
+        run: |
+          $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -cne "v$version") { throw "Release tag must match the app version v$version" }
+          "VERSION=$version" >> $env:GITHUB_ENV
 
       # Unsigned installer (default). Used while the repo variable SIGNPATH_ORGANIZATION_ID is not set.
       - uses: tauri-apps/tauri-action@v1
@@ -175,3 +178,46 @@ jobs:
           name: msix
           path: msix/*.msix
           if-no-files-found: error
+
+  submit-store:
+    needs: release
+    if: vars.PARTNER_CENTER_TENANT_ID != ''
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: wincy-partner-center-submission
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: msix
+          path: msix
+
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        with:
+          version: v0.4.4
+
+      - name: Connect to Partner Center
+        env:
+          TENANT_ID: ${{ vars.PARTNER_CENTER_TENANT_ID }}
+          SELLER_ID: ${{ vars.PARTNER_CENTER_SELLER_ID }}
+          CLIENT_ID: ${{ vars.PARTNER_CENTER_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.PARTNER_CENTER_CLIENT_SECRET }}
+        run: |
+          if (!$env:SELLER_ID -or !$env:CLIENT_ID -or !$env:CLIENT_SECRET) {
+            throw 'Missing Partner Center configuration. See docs/STORE.md.'
+          }
+          msstore reconfigure --tenantId $env:TENANT_ID --sellerId $env:SELLER_ID --clientId $env:CLIENT_ID --clientSecret $env:CLIENT_SECRET
+
+      - name: Submit Wincy Clipboard for Store certification
+        run: |
+          $version = $env:GITHUB_REF_NAME.Substring(1)
+          $package = (Get-Item -LiteralPath "msix/Wincy_${version}.0_x64.msix" -ErrorAction Stop).FullName
+          $product = '9N0HTLPQMKCT'
+          $json = msstore apps get $product --output-stream stderr
+          if ($LASTEXITCODE) { throw 'Could not read the Store listing.' }
+          $app = $json | ConvertFrom-Json -ErrorAction Stop
+          if ($app.Id -ne $product -or !$app.LastPublishedApplicationSubmission.Id) { throw 'Expected the published Wincy Clipboard listing.' }
+          if ($app.PendingApplicationSubmission) { throw 'A Store submission already exists. Review it in Partner Center before retrying.' }
+          msstore publish $package --appId $product

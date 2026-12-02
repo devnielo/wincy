@@ -61,7 +61,7 @@ winget stays **NSIS-only**: [`packaging/winget`](../packaging/winget/README.md) 
 
 ## Microsoft Store
 
-The workflow also packs an unsigned `Wincy_X.Y.Z.0_x64.msix` with the same `wincy.exe` and uploads it as the workflow artifact **msix** (not to the release: Partner Center signs it). To submit it to the Store, see [STORE.md](STORE.md).
+The workflow also packs an unsigned `Wincy_X.Y.Z.0_x64.msix` with the same `wincy.exe` and uploads it as the workflow artifact **msix**. Once Partner Center credentials are configured, **submit-store** sends this artifact for Store certification on each release tag. See [automatic submission and manual upload](STORE.md#submitting-a-version).
 
 ## If a release is broken
 
