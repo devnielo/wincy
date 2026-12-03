@@ -13,7 +13,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SetForegroundWindow, SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_NOACTIVATE,
 };
 
-use crate::settings::Theme;
+use crate::settings::{Style, Theme};
 use crate::status;
 
 const LABEL: &str = "main";
@@ -36,12 +36,18 @@ struct PreviewClip {
     id: i64,
 }
 
-/// Mica on Windows 11; Acrylic when Mica is unavailable (Windows 10). Failures are cosmetic.
-fn apply_vibrancy(app: &AppHandle) {
+/// Classic: Mica on Windows 11, Acrylic when Mica is unavailable (Windows 10).
+/// Glass: Acrylic (blurs the desktop itself). Failures are cosmetic. The transparency setting is
+/// CSS only (`--glass-a`): Windows 11 22H2+ ignores an Acrylic tint, so it could not follow it.
+fn apply_vibrancy(app: &AppHandle, style: Style) {
     for label in [LABEL, PREVIEW] {
-        if let Some(win) = app.get_webview_window(label)
-            && window_vibrancy::apply_mica(&win, None).is_err()
-        {
+        let Some(win) = app.get_webview_window(label) else {
+            continue;
+        };
+        // The two materials stack; drop the one left over from the previous style.
+        let _ = window_vibrancy::clear_mica(&win);
+        let _ = window_vibrancy::clear_acrylic(&win);
+        if style == Style::Glass || window_vibrancy::apply_mica(&win, None).is_err() {
             // Acrylic's tint is fixed, unlike Mica: pick it from the window's resolved theme.
             let tint = match win.theme() {
                 Ok(tauri::Theme::Light) => (243, 243, 243, 160),
@@ -53,7 +59,7 @@ fn apply_vibrancy(app: &AppHandle) {
 }
 
 /// Mica/Acrylic follow the window theme, so it tracks the app theme, not only the system one.
-pub fn apply_theme(app: &AppHandle, theme: Theme) {
+pub fn apply_theme(app: &AppHandle, theme: Theme, style: Style) {
     let theme = match theme {
         Theme::System => None,
         Theme::Light => Some(tauri::Theme::Light),
@@ -64,7 +70,7 @@ pub fn apply_theme(app: &AppHandle, theme: Theme) {
             let _ = win.set_theme(theme);
         }
     }
-    apply_vibrancy(app);
+    apply_vibrancy(app, style);
 }
 
 fn preview_hwnd(app: &AppHandle) -> Option<HWND> {
@@ -123,6 +129,11 @@ pub fn set_preview(app: &AppHandle, id: Option<i64>) {
     if let Some(hwnd) = preview_hwnd(app) {
         let _ = unsafe { ShowWindow(hwnd, SW_SHOWNOACTIVATE) };
     }
+}
+
+/// The preview cannot take keys: the palette asks it to switch its image between fit and 100%.
+pub fn zoom_preview(app: &AppHandle) {
+    let _ = app.emit_to(PREVIEW, "preview-zoom", ());
 }
 
 /// Keeps the preview beside the palette while the palette is dragged.

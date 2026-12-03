@@ -6,8 +6,13 @@ import {
   CaseLower,
   CaseSensitive,
   CaseUpper,
+  Check,
   ExternalLink,
+  Folder,
+  FolderInput,
+  FolderMinus,
   FolderOpen,
+  FolderPlus,
   Keyboard,
   Minimize2,
   Percent,
@@ -20,17 +25,17 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import { api, errorMessage, openExternal, revealFile } from "../api";
-import { useI18n, type Translate } from "../i18n";
+import { errorText, useI18n, type Translate } from "../i18n";
 import { parseColor, toHex, toHslString, toRgbString } from "../lib/color";
 import { applicableTransforms, type TransformId } from "../lib/transforms";
 import { browserUrl } from "../lib/url";
-import { selectSelected, useClipboardStore } from "../store/useClipboardStore";
-import type { Clip, ClipSummary } from "../types";
+import { selectMarked, selectSelected, useClipboardStore } from "../store/useClipboardStore";
+import type { Clip, ClipSummary, Collection } from "../types";
 import { keycap, ShortcutRecorder } from "./ShortcutRecorder";
 
 interface Action {
   id: string;
-  group: "transform" | "clip";
+  group: "transform" | "clip" | "collection";
   icon: LucideIcon;
   label: string;
   /** Right-aligned detail: the transformed text, a keycap… */
@@ -60,7 +65,8 @@ function defaultSnippetName(text: string): string {
   return Array.from(line.trim()).slice(0, 80).join(""); // code points: never split an emoji
 }
 
-type Mode = "list" | "snippet" | "shortcut";
+/** "collection" is the Move to collection submenu: the same list, with the collections as its actions. */
+type Mode = "list" | "snippet" | "shortcut" | "collection" | "newCollection";
 
 interface Handlers {
   pasteText: (text: string) => void;
@@ -68,6 +74,8 @@ interface Handlers {
   reveal: (path: string) => void;
   setMode: (mode: Mode) => void;
   removeShortcut: () => void;
+  /** Name of the collection the clip is in. */
+  collection: string | undefined;
 }
 
 function buildActions(clip: Clip, t: Translate, h: Handlers): Action[] {
@@ -87,6 +95,7 @@ function buildActions(clip: Clip, t: Translate, h: Handlers): Action[] {
   const file = clip.kind === "files" ? clip.files?.[0] : undefined;
   if (file) actions.push({ id: "reveal", group: "clip", icon: FolderOpen, label: t("act.reveal"), run: () => h.reveal(file) });
   if (text !== null) actions.push({ id: "snippet", group: "clip", icon: BookmarkPlus, label: t("act.saveSnippet"), run: () => h.setMode("snippet") });
+  actions.push({ id: "collection", group: "clip", icon: FolderInput, label: t("act.moveTo"), detail: h.collection, run: () => h.setMode("collection") });
   if (clip.pinned) {
     actions.push({
       id: "shortcut",
@@ -106,18 +115,32 @@ function buildActions(clip: Clip, t: Translate, h: Handlers): Action[] {
   return actions;
 }
 
-/** The Ctrl+K panel over the palette. It acts on the clip that was selected when it opened. */
+/**
+ * The Ctrl+K panel over the palette. It acts on the clip that was selected when it opened (or the one
+ * marked clip, as paste and delete do); with several marked it only moves them to a collection, so it
+ * opens in that submenu.
+ */
 export function QuickActions() {
   const { t } = useI18n();
   const close = () => useClipboardStore.getState().setActionsOpen(false);
   const fail = (e: unknown) => useClipboardStore.getState().setError(errorMessage(e));
-  const [target] = useState<ClipSummary | undefined>(() => selectSelected(useClipboardStore.getState()));
+  const done = (p: Promise<unknown>) => void p.then(close, (e: unknown) => (fail(e), close()));
+  const collections = useClipboardStore((s) => s.collections);
+  const [marked] = useState<ClipSummary[]>(() => selectMarked(useClipboardStore.getState()));
+  const multi = marked.length > 1;
+  const [target] = useState<ClipSummary | undefined>(() => (multi ? undefined : (marked[0] ?? selectSelected(useClipboardStore.getState()))));
   const [clip, setClip] = useState<Clip | null>(null);
-  const [mode, setMode] = useState<Mode>("list");
+  const [mode, setMode] = useState<Mode>(multi ? "collection" : "list");
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
+  const go = (to: Mode) => {
+    setMode(to);
+    setQuery("");
+    setActive(0);
+  };
 
   useEffect(() => {
+    if (multi) return;
     if (!target) return close();
     let cancelled = false;
     api.getClip(target.id).then(
@@ -134,19 +157,41 @@ export function QuickActions() {
 
   const actions = useMemo(() => {
     if (!clip) return [];
-    const done = (p: Promise<unknown>) => void p.then(close, (e: unknown) => (fail(e), close()));
     return buildActions(clip, t, {
+      collection: collections.find((c) => c.id === clip.collectionId)?.name,
       pasteText: (text) => done(api.pasteText(text)),
       open: (url) => done(openExternal(url)),
       reveal: (path) => done(revealFile(path)),
-      setMode,
+      setMode: go,
       removeShortcut: () =>
         done(api.setClipShortcut(clip.id, null).then(() => toast(t("toast.shortcutRemoved")))),
     });
-  }, [clip, t]);
+  }, [clip, t, collections]);
 
+  // The submenu: every collection, out of the collection, and a new one. Moving a clip in pins it.
+  const moving: ClipSummary[] = multi ? marked : clip ? [clip] : [];
+  const moveTo = (ids: number[], to: Collection | null) =>
+    api.setClipsCollection(ids, to?.id ?? null).then(() => toast.success(to ? t("toast.moved", { name: to.name }) : t("toast.uncollected")));
+  const move = (to: Collection | null) => done(moveTo(moving.map((c) => c.id), to));
+  const collectionActions: Action[] = [
+    ...collections.map((c): Action => {
+      const current = moving.every((m) => m.collectionId === c.id);
+      // In words too: the icon alone says nothing to a screen reader.
+      return { id: `col-${c.id}`, group: "collection", icon: current ? Check : Folder, label: c.name, detail: current ? t("act.currentCollection") : undefined, run: () => move(c) };
+    }),
+    ...(moving.some((m) => m.collectionId !== null)
+      ? [{ id: "col-none", group: "collection", icon: FolderMinus, label: t("act.removeFromCollection"), run: () => move(null) } satisfies Action]
+      : []),
+    // The typed text stays in `query`: it becomes the suggested name.
+    { id: "col-new", group: "collection", icon: FolderPlus, label: t("act.newCollection"), run: () => setMode("newCollection") },
+  ];
+
+  const inCollections = mode === "collection";
   const needle = query.trim().toLocaleLowerCase();
-  const visible = needle ? actions.filter((a) => a.label.toLocaleLowerCase().includes(needle)) : actions;
+  const visible = (inCollections ? collectionActions : actions).filter(
+    // "New collection…" stays: a name that matches nothing is probably a new one.
+    (a) => !needle || a.id === "col-new" || a.label.toLocaleLowerCase().includes(needle),
+  );
   const current = Math.min(active, visible.length - 1);
 
   function onListKey(e: KeyboardEvent) {
@@ -157,7 +202,7 @@ export function QuickActions() {
       case "PageDown": case "End": move(visible.length - 1); break;
       case "PageUp": case "Home": move(0); break;
       case "Enter": visible[current]?.run(); break;
-      case "Escape": close(); break;
+      case "Escape": if (inCollections && !multi) go("list"); else close(); break;
       case "Tab": break; // keep focus in the panel
       default:
         if (!(e.ctrlKey && e.key.toLowerCase() === "k")) return;
@@ -167,18 +212,44 @@ export function QuickActions() {
   }
 
   let body: ReactNode;
-  if (!clip) {
+  if (!clip && !multi) {
     body = <p className="px-3 py-6 text-center text-sm text-muted" role="status">{t("actions.loading")}</p>;
-  } else if (mode === "snippet") {
-    body = <SnippetNameForm clip={clip} onBack={() => setMode("list")} onDone={close} />;
-  } else if (mode === "shortcut") {
+  } else if (mode === "newCollection") {
+    body = (
+      <NameForm
+        label={t("act.collectionName")}
+        initial={query.trim()}
+        maxLength={40}
+        onBack={() => go("collection")}
+        save={async (name) => {
+          // An existing name is refused by the backend and shown in the form.
+          await moveTo(moving.map((c) => c.id), await api.saveCollection(null, name));
+          close();
+        }}
+      />
+    );
+  } else if (mode === "snippet" && clip) {
+    body = (
+      <NameForm
+        label={t("act.snippetName")}
+        initial={defaultSnippetName(clip.text ?? "")}
+        maxLength={80}
+        onBack={() => go("list")}
+        save={async (name) => {
+          const saved = await api.saveSnippet({ id: null, name, body: clip.text ?? "", shortcut: null });
+          toast.success(t("toast.snippetSaved", { name: saved.name }));
+          close();
+        }}
+      />
+    );
+  } else if (mode === "shortcut" && clip) {
     body = (
       <div
         className="flex flex-col gap-3 px-3 py-3"
         // The recorder stops the Esc that cancels recording; the next one goes back. Tab must
         // not move focus behind the panel, where no key handler would reach it.
         onKeyDown={(e) => {
-          if (e.key === "Escape") setMode("list");
+          if (e.key === "Escape") go("list");
           else if (e.key !== "Tab") return;
           e.preventDefault();
         }}
@@ -215,8 +286,8 @@ export function QuickActions() {
             setActive(0);
           }}
           onKeyDown={onListKey}
-          placeholder={t("actions.search")}
-          aria-label={t("actions.search")}
+          placeholder={inCollections ? t("act.searchCollections") : t("actions.search")}
+          aria-label={inCollections ? t("act.searchCollections") : t("actions.search")}
           role="combobox"
           aria-expanded
           aria-controls="qa-list"
@@ -231,7 +302,7 @@ export function QuickActions() {
             <div key={a.id}>
               {a.group !== visible[i - 1]?.group && (
                 <div role="presentation" className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                  {a.group === "transform" ? t("actions.transform") : t("actions.clip")}
+                  {a.group === "transform" ? t("actions.transform") : a.group === "collection" ? t("act.moveToTitle") : t("actions.clip")}
                 </div>
               )}
               <div
@@ -256,12 +327,12 @@ export function QuickActions() {
 
   return (
     // Click outside the panel closes it.
-    <div className="absolute inset-0 z-20 flex items-end justify-end bg-black/15 p-2 pb-11" onMouseDown={(e) => e.target === e.currentTarget && close()}>
+    <div className="wincy-dim absolute inset-0 z-20 flex items-end justify-end bg-black/15 p-2 pb-11" onMouseDown={(e) => e.target === e.currentTarget && close()}>
       <section
         aria-label={t("a.actionsLong")}
         // Clicks on headers, padding or text must not take focus from the input that handles the keys.
         onMouseDown={(e) => !(e.target as Element).closest("input,[tabindex]") && e.preventDefault()}
-        className="flex max-h-[340px] w-[380px] flex-col overflow-hidden rounded-lg border border-(--wincy-stroke) bg-(--wincy-popover) shadow-xl"
+        className="wincy-pop wincy-popover flex max-h-[340px] w-[380px] flex-col overflow-hidden rounded-lg border border-(--wincy-stroke) bg-(--wincy-popover) shadow-xl"
       >
         {body}
       </section>
@@ -269,54 +340,59 @@ export function QuickActions() {
   );
 }
 
-function SnippetNameForm({ clip, onBack, onDone }: { clip: Clip; onBack: () => void; onDone: () => void }) {
+/** One name field: a new snippet's, or a new collection's. `save` gets the trimmed name; what it throws shows here. */
+function NameForm({ label, initial, maxLength, save, onBack }: {
+  label: string;
+  initial: string;
+  maxLength: number;
+  save: (name: string) => Promise<void>;
+  onBack: () => void;
+}) {
   const { t } = useI18n();
-  const [name, setName] = useState(() => defaultSnippetName(clip.text ?? ""));
+  const [name, setName] = useState(initial);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  async function save() {
+  async function submit() {
     if (saving) return;
     setSaving(true);
     try {
-      const saved = await api.saveSnippet({ id: null, name: name.trim(), body: clip.text ?? "", shortcut: null });
-      toast.success(t("toast.snippetSaved", { name: saved.name }));
-      onDone();
+      await save(name.trim());
     } catch (e) {
-      setError(errorMessage(e));
+      setError(errorText(e, t));
       setSaving(false);
     }
   }
 
   return (
     <div className="flex flex-col gap-2 px-3 py-3">
-      <label htmlFor="qa-snippet-name" className="text-sm">{t("act.snippetName")}</label>
+      <label htmlFor="qa-name" className="text-sm">{label}</label>
       <Input
-        id="qa-snippet-name"
+        id="qa-name"
         autoFocus
         value={name}
-        maxLength={80}
+        maxLength={maxLength}
         onChange={(e) => {
           setName(e.target.value);
           setError(null);
         }}
         onFocus={(e) => e.target.select()}
         onKeyDown={(e) => {
-          if (e.key === "Enter") void save();
+          if (e.key === "Enter") void submit();
           else if (e.key === "Escape") onBack();
           else if (e.key !== "Tab") return; // Tab: keep focus in the panel
           e.preventDefault();
         }}
-        aria-describedby={error ? "qa-snippet-error" : "qa-snippet-hint"}
+        aria-describedby={error ? "qa-name-error" : "qa-name-hint"}
         aria-invalid={!!error}
         spellCheck={false}
         autoComplete="off"
         className="h-8 text-sm"
       />
       {error ? (
-        <p id="qa-snippet-error" role="alert" className="text-xs text-danger">{error}</p>
+        <p id="qa-name-error" role="alert" className="text-xs text-danger">{error}</p>
       ) : (
-        <p id="qa-snippet-hint" className="text-xs text-muted">{t("act.snippetNameHint")}</p>
+        <p id="qa-name-hint" className="text-xs text-muted">{t("act.snippetNameHint")}</p>
       )}
     </div>
   );

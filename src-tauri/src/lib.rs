@@ -2,6 +2,7 @@ mod clipboard;
 mod commands;
 mod db;
 mod detect;
+mod icons;
 mod ocr;
 mod paste;
 mod paths;
@@ -105,7 +106,11 @@ pub fn run() {
             app.asset_protocol_scope()
                 .allow_directory(&images_dir, true)?;
             let conn = db::open_or_recover(&data_dir.join("wincy.db"))?;
-            let settings = settings::load(handle);
+            let icons_dir = icons::dir(&images_dir);
+            app.asset_protocol_scope()
+                .allow_directory(&icons_dir, false)?;
+            icons::load(&icons_dir, &db::source_apps(&conn).unwrap_or_default());
+            let settings = settings::load(handle, db::count(&conn).unwrap_or(1) > 0);
 
             let shortcut_error = settings::swap_shortcut(handle, None, &settings.shortcut).err();
             if let Err(e) = db::trim(&conn, settings.max_items)
@@ -114,7 +119,7 @@ pub fn run() {
                 log::warn!("trim: {e}");
             }
 
-            let theme = settings.theme;
+            let (theme, style) = (settings.theme, settings.style);
             let launch_at_startup = settings.launch_at_startup;
             app.manage(AppState {
                 db: Mutex::new(conn),
@@ -157,7 +162,7 @@ pub fn run() {
                     }
                 })?;
             window::setup_preview(handle);
-            window::apply_theme(handle, theme);
+            window::apply_theme(handle, theme, style);
             tray::setup(handle)?;
             clipboard::start(handle.clone())?;
             ocr::start(handle.clone())?;
@@ -213,11 +218,18 @@ pub fn run() {
             commands::export_history,
             commands::import_history,
             commands::delete_clip,
+            commands::delete_clips,
+            commands::set_clips_pinned,
+            commands::save_collection,
+            commands::delete_collection,
+            commands::reorder_collections,
+            commands::set_clips_collection,
             commands::clear_history,
             commands::get_settings,
             commands::save_settings,
             commands::hide_window,
             commands::set_preview,
+            commands::zoom_preview,
             commands::get_paused,
             commands::set_paused,
             commands::open_data_dir,

@@ -5,7 +5,7 @@
 //! marshalled to that same thread, which makes "is this update our own write?" race free.
 
 use std::io::Cursor;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::time::Duration;
@@ -37,7 +37,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{PCWSTR, PWSTR, w};
 
 use crate::db::{self, Clip, NewClip};
-use crate::{AppState, detect, ocr};
+use crate::{AppState, detect, icons, ocr};
 
 const CF_DIB: u32 = 8;
 const CF_UNICODETEXT: u32 = 13;
@@ -168,7 +168,7 @@ fn on_update(app: &AppHandle) {
         log::debug!("capture skipped: paused");
         return;
     }
-    let Some((content, source)) = snapshot(&state) else {
+    let Some((content, exe)) = snapshot(&state) else {
         return;
     };
     let (max_items, ignore_secrets, ocr_images) = {
@@ -181,9 +181,13 @@ fn on_update(app: &AppHandle) {
         log::info!("capture skipped: secret pattern {pattern}");
         return;
     }
+    let source = exe.as_deref().and_then(icons::app_name);
     let Some(clip) = to_new_clip(content, source, &state.images_dir) else {
         return;
     };
+    if let Some(exe) = &exe {
+        icons::cache(&icons::dir(&state.images_dir), exe);
+    }
     let result = {
         let conn = state.db.lock().unwrap();
         db::upsert(&conn, &clip).and_then(|_| db::trim(&conn, max_items))
@@ -254,7 +258,8 @@ fn get_bytes(format: u32, max: usize) -> Option<Vec<u8>> {
 /// Runs the privacy checks and the read on one clipboard snapshot: the clipboard stays
 /// open throughout, so a newer (possibly excluded) payload cannot slip in between.
 /// It is closed again before the slow PNG encoding and database work.
-fn snapshot(state: &AppState) -> Option<(Content, Option<String>)> {
+/// Returns the content and the path of the exe it was copied from.
+fn snapshot(state: &AppState) -> Option<(Content, Option<PathBuf>)> {
     let _open = Opened::new()?;
     READING.store(true, Ordering::SeqCst);
     let result = checked_read(state);
@@ -263,7 +268,7 @@ fn snapshot(state: &AppState) -> Option<(Content, Option<String>)> {
 }
 
 /// Clipboard must be open.
-fn checked_read(state: &AppState) -> Option<(Content, Option<String>)> {
+fn checked_read(state: &AppState) -> Option<(Content, Option<PathBuf>)> {
     let f = formats();
     if available(f.exclude) || available(f.viewer_ignore) {
         log::info!("capture skipped: excluded by the source app");
@@ -272,7 +277,8 @@ fn checked_read(state: &AppState) -> Option<(Content, Option<String>)> {
     let source = source_app();
     let capture_images = {
         let s = state.settings.lock().unwrap();
-        if let Some(exe) = source.as_deref().filter(|exe| s.is_ignored(exe)) {
+        let name = source.as_deref().and_then(icons::app_name);
+        if let Some(exe) = name.as_deref().filter(|exe| s.is_ignored(exe)) {
             log::info!("capture skipped: ignored app {exe}");
             return None;
         }
@@ -374,15 +380,15 @@ fn read_hdrop(drop: HDROP) -> Vec<String> {
     }
 }
 
-/// Exe file name of the clipboard owner, falling back to the foreground window.
-fn source_app() -> Option<String> {
+/// Exe path of the clipboard owner, falling back to the foreground window.
+fn source_app() -> Option<PathBuf> {
     let owner = unsafe { GetClipboardOwner() }.ok();
     owner
-        .and_then(exe_name)
-        .or_else(|| exe_name(unsafe { GetForegroundWindow() }))
+        .and_then(exe_path)
+        .or_else(|| exe_path(unsafe { GetForegroundWindow() }))
 }
 
-fn exe_name(hwnd: HWND) -> Option<String> {
+fn exe_path(hwnd: HWND) -> Option<PathBuf> {
     if hwnd.is_invalid() {
         return None;
     }
@@ -403,10 +409,7 @@ fn exe_name(hwnd: HWND) -> Option<String> {
         );
         let _ = CloseHandle(process);
         ok.ok()?;
-        let path = String::from_utf16_lossy(&buf[..len as usize]);
-        Path::new(&path)
-            .file_name()
-            .map(|n| n.to_string_lossy().to_lowercase())
+        Some(String::from_utf16_lossy(&buf[..len as usize]).into())
     }
 }
 

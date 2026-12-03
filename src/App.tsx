@@ -6,6 +6,7 @@ import { Footer } from "./components/Footer";
 import { QuickActions } from "./components/QuickActions";
 import { SearchBar } from "./components/SearchBar";
 import { SettingsView } from "./components/SettingsView";
+import { Welcome } from "./components/Welcome";
 import { useAppearance } from "./hooks/useAppearance";
 import { useKeyboardNav } from "./hooks/useKeyboardNav";
 import { useI18n } from "./i18n";
@@ -91,6 +92,10 @@ function Palette() {
 
 export default function App() {
   const view = useClipboardStore((s) => s.view);
+  // False only on a fresh install (or after "Show welcome again"); undefined while the settings load.
+  const welcome = useClipboardStore((s) => s.settings?.onboardingDone === false);
+  // Each show replays the entrance: the attribute swaps between two identical keyframes (index.css).
+  const shown = useClipboardStore((s) => s.shownCount & 1);
   const { locale } = useI18n();
   useAppearance();
   useBackendSync();
@@ -101,7 +106,10 @@ export default function App() {
 
   return (
     <main className="wincy-surface relative flex h-full flex-col overflow-hidden text-foreground">
-      {view === "palette" ? <Palette /> : <SettingsView />}
+      {/* Keyed by what is showing, so a change of view fades the new one in. */}
+      <div key={view === "settings" ? view : welcome ? "welcome" : "palette"} data-shown={shown} className="wincy-view flex min-h-0 flex-1 flex-col">
+        {view === "settings" ? <SettingsView /> : welcome ? <Welcome /> : <Palette />}
+      </div>
       {/* No hotkey: the default Alt+T would pull focus out of the search input. */}
       <Toast.Provider placement="bottom" width={380} hotkey={[]} />
     </main>

@@ -4,6 +4,7 @@ import ReactDOM from "react-dom/client";
 import App from "./App";
 import { isTauri } from "./api";
 import { PreviewWindow } from "./components/PreviewWindow";
+import { useClipboardStore, type KindFilter } from "./store/useClipboardStore";
 import "./index.css";
 
 const isPreview = isTauri && getCurrentWindow().label === "preview";
@@ -20,4 +21,9 @@ if (!isTauri) {
   preview.id = "preview-root";
   document.body.append(preview);
   ReactDOM.createRoot(preview).render(<PreviewWindow />);
+  // `?q=text` and `?kind=image` in the dev URL start with that search and filter.
+  const params = new URLSearchParams(location.search);
+  const store = useClipboardStore.getState();
+  if (params.has("kind")) store.setKind(params.get("kind") as KindFilter);
+  if (params.has("q")) store.setQuery(params.get("q") ?? "");
 }

@@ -1,20 +1,24 @@
-import { Alert, AlertDialog, Button, Description, Label, ListBox, NumberField, Select, Switch, toast } from "@heroui/react";
+import { Alert, Button, Description, Label, ListBox, NumberField, Select, Switch, toast } from "@heroui/react";
 import { ArrowLeft, Check, ClipboardCopy, Coffee, Download, ExternalLink, FileText, FolderOpen, Trash2, Upload } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import markSmall from "../../assets/brand/mark-small.svg";
 import { api, appVersion, chooseExportPath, chooseImportPath, errorMessage, openExternal } from "../api";
 import { useI18n, type MessageKey } from "../i18n";
 import { useClipboardStore } from "../store/useClipboardStore";
-import type { Language, Settings } from "../types";
+import type { Language, Settings, Style, Transparency } from "../types";
 import { AccentSwatches, ThemeCards } from "./AppearancePicker";
+import { CollectionSettings } from "./CollectionSettings";
 import { IgnoredApps } from "./IgnoredApps";
 import { ShortcutRecorder } from "./ShortcutRecorder";
-import { SnippetSettings, type Confirm } from "./SnippetSettings";
+import { ConfirmDialog, type Confirm } from "./ConfirmDialog";
+import { SnippetSettings } from "./SnippetSettings";
 import { UpdateSection } from "./UpdateSection";
 
 const REPO_URL = "https://github.com/devnielo/wincy";
 const SUPPORT_URL = "https://buymeacoffee.com/devnielo";
 const LANGUAGES: Language[] = ["system", "en", "es"];
+const STYLES: Style[] = ["classic", "glass"];
+const TRANSPARENCIES: Transparency[] = ["low", "medium", "high"];
 const EXPIRE_DAYS = [0, 1, 7, 30, 90];
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -313,6 +317,10 @@ export function SettingsView() {
             <SnippetSettings ask={ask} />
           </Section>
 
+          <Section title={t("s.collections")}>
+            <CollectionSettings ask={ask} />
+          </Section>
+
           <Section title={t("s.appearance")}>
             <div className="flex flex-col gap-2.5 px-3 py-3">
               <span id="set-theme" className="text-sm">
@@ -320,6 +328,20 @@ export function SettingsView() {
               </span>
               <ThemeCards labelId="set-theme" settings={settings} save={save} />
             </div>
+            <Row id="set-style" label={t("s.style")}>
+              <Choice labelId="set-style" value={settings.style} options={STYLES} label={(o) => t(`style.${o}`)} onChange={(style) => save({ style })} />
+            </Row>
+            {settings.style === "glass" && (
+              <Row id="set-transparency" label={t("s.transparency")} hint={t("s.transparencyHint")}>
+                <Choice
+                  labelId="set-transparency"
+                  value={settings.transparency}
+                  options={TRANSPARENCIES}
+                  label={(o) => t(`transparency.${o}`)}
+                  onChange={(transparency) => save({ transparency })}
+                />
+              </Row>
+            )}
             <div className="flex flex-col gap-2.5 px-3 py-3">
               <span className="text-sm">
                 <span id="set-accent">{t("s.accent")}</span>
@@ -444,6 +466,18 @@ export function SettingsView() {
             <Diagnostics run={run} />
           </Section>
 
+          <Section title={t("s.about")}>
+            <Row id="set-welcome" label={t("s.welcome")} hint={t("s.welcomeHint")}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onPress={() => void saveSettings({ onboardingDone: false }).then((e) => (e ? setError(e) : setView("palette")))}
+              >
+                {t("s.showWelcome")}
+              </Button>
+            </Row>
+          </Section>
+
           <footer className="flex items-center justify-between px-1 pb-1 text-xs text-muted">
             <span className="inline-flex items-center gap-1.5"><img src={markSmall} width={16} height={16} alt="" />Wincy · {t("s.version", { version })}</span>
             <div className="flex gap-1">
@@ -460,27 +494,7 @@ export function SettingsView() {
         </div>
       )}
 
-      <AlertDialog.Backdrop isOpen={confirmOpen} onOpenChange={setConfirmOpen} isKeyboardDismissDisabled={false}>
-        <AlertDialog.Container>
-          <AlertDialog.Dialog className="sm:max-w-[380px]">
-            <AlertDialog.Header>
-              <AlertDialog.Icon status="danger" />
-              <AlertDialog.Heading>{confirm?.title}</AlertDialog.Heading>
-            </AlertDialog.Header>
-            <AlertDialog.Body>
-              <p className="text-sm">{confirm?.body}</p>
-            </AlertDialog.Body>
-            <AlertDialog.Footer>
-              <Button slot="close" variant="tertiary">
-                {t("s.cancel")}
-              </Button>
-              <Button slot="close" variant="danger" onPress={confirm?.run}>
-                {confirm?.action}
-              </Button>
-            </AlertDialog.Footer>
-          </AlertDialog.Dialog>
-        </AlertDialog.Container>
-      </AlertDialog.Backdrop>
+      <ConfirmDialog confirm={confirm} isOpen={confirmOpen} onOpenChange={setConfirmOpen} />
     </div>
   );
 }

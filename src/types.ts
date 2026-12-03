@@ -12,17 +12,28 @@ export interface ClipSummary {
   imageSize: [number, number] | null; // width, height
   files: string[] | null;
   sourceApp: string | null; // e.g. "chrome.exe"
+  appIcon: string | null; // absolute path of the source app's cached icon PNG, when there is one — use convertFileSrc()
   pinned: boolean;
   createdAt: number; // unix ms, first copy
   updatedAt: number; // unix ms, last copy/paste — list order key
   useCount: number; // times pasted from Wincy
   ocrText: string | null; // image only: first 500 chars of recognized text ("" = none found, null = not processed); full text in Clip
   shortcut: string | null; // global shortcut that pastes this clip; pinned clips only
+  collectionId: number | null; // the collection this clip is in; pinned clips only
+}
+
+/** A named group of pinned clips. */
+export interface Collection {
+  id: number;
+  name: string; // unique, case ignored
+  position: number; // list order
+  createdAt: number;
 }
 
 export interface ClipPage {
-  clips: ClipSummary[]; // all pinned + the newest 2 000 unpinned
+  clips: ClipSummary[]; // all pinned (loose pins, then each collection in order) + the newest 2 000 unpinned
   total: number; // all clips in the database
+  collections: Collection[]; // by position
 }
 
 export interface Snippet {
@@ -56,10 +67,13 @@ export interface ImportResult {
 export interface Clip extends ClipSummary {
   text: string | null; // full text
   html: string | null;
+  imageBytes: number | null; // image only: size of the full PNG on disk
 }
 
 export type PalettePosition = "cursor"; // reserved for future "center"
 export type Theme = "system" | "light" | "dark";
+export type Style = "classic" | "glass";
+export type Transparency = "low" | "medium" | "high";
 export type Language = "system" | "en" | "es";
 export type Accent = "windows" | "blue" | "violet" | "teal" | "green" | "orange" | "rose" | "graphite";
 
@@ -77,6 +91,9 @@ export interface Settings {
   ignoreSecrets: boolean;
   expireDays: number; // 0 = never, 1..365
   ocrImages: boolean;
+  style: Style;
+  transparency: Transparency;
+  onboardingDone: boolean; // false only on a fresh install, until the welcome is finished or skipped
 }
 
 export interface Status {

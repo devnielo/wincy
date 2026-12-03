@@ -26,20 +26,24 @@
 
 - **Opens where you are:** a command palette appears next to the mouse cursor, not in a corner of the screen.
 - **Everything you copy:** text, rich text (HTML), images, file lists, URLs, colors and code, each detected and labeled automatically.
-- **Fuzzy search** across contents and source apps, plus quick kind filters (<kbd>Tab</kbd>) and an `app:` filter (`app:chrome`). In very large histories, a full-text index finds older clips too.
+- **Fuzzy search** across contents and source apps, plus quick kind filters (<kbd>Tab</kbd>), an `app:` filter (`app:chrome`) and an `in:` filter for collections (`in:work`). In very large histories, a full-text index finds older clips too.
 - **Search inside images:** text in screenshots and other copied images is read with the OCR built into Windows, on your PC, so searching finds them too.
 - **Paste anywhere:** <kbd>Enter</kbd> pastes straight into the app you were using; <kbd>Shift</kbd>+<kbd>Enter</kbd> pastes as plain text.
 - **Quick paste:** <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> pastes the Nth visible item.
 - **Quick actions:** <kbd>Ctrl</kbd>+<kbd>K</kbd> on a clip to change its case, trim it, format JSON, encode or decode Base64 and URLs, open a link, show a file in Explorer or paste a color as HEX, RGB or HSL.
 - **Snippets** for text you type again and again, with variables such as `{date}` and `{clipboard}` filled in when you paste.
 - **Pins** keep clips forever; they are never trimmed from history.
+- **Collections** group your pins under names such as "Work" or "Addresses"; the list shows each one under its own header.
+- **Multi-select:** mark several clips with <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> or <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd>, then paste them as one text, pin them, delete them or move them to a collection in one go.
+- **A list you can scan:** clips are grouped under Pinned, Today, Yesterday, This week and Older, and each one shows the icon of the app it was copied from.
 - **Global shortcuts** for pinned clips and snippets: paste them into any app without opening the palette.
 - **Export / import** your history and snippets to a file, to back them up or move them to another PC.
-- **Floating preview panel** beside the palette (right or left, wherever it fits) that shows the hovered or selected clip in full: long text, code, images, colors and file lists, with scrolling.
+- **Floating preview panel** beside the palette (right or left, wherever it fits) that shows the hovered or selected clip in full: long text, colored code, images at fit or 100% with their dimensions and file size, links, colors and file lists, with scrolling.
 - **Mouse-friendly:** drag the palette by its search bar, and every shortcut has a button: paste, plain text, pin, delete, pause capture, preview and settings.
 - **Private by design:** local only, skips password managers, content marked as sensitive and text that looks like a secret (private keys, API tokens, card numbers); pause capture from the tray, and optionally let old clips expire after a number of days.
 - **Light on resources:** event-driven capture (no polling), native Windows vibrancy (Mica / Acrylic), small Tauri binary.
-- **Your look:** system, light or dark theme and an accent color (the Windows accent by default, or one of seven others).
+- **Your look:** system, light or dark theme, an accent color (the Windows accent by default, or one of seven others) and two styles: Classic, or a see-through Glass with adjustable transparency.
+- **A short welcome** on first run shows the shortcut, the basics and what stays private; skip it with <kbd>Esc</kbd>.
 - **Automatic, signed updates** and an English / Spanish interface, or a **portable version** that keeps everything in its own folder.
 
 ## Install
@@ -75,18 +79,23 @@ Copy things as usual. When you need something again, press <kbd>Alt</kbd>+<kbd>V
 | Keys | Action |
 |---|---|
 | <kbd>Alt</kbd>+<kbd>V</kbd> | Open the palette (global, configurable) |
-| *type* | Fuzzy filter by content (including text found in images), source app or kind; `app:name` keeps only clips from that app |
+| *type* | Fuzzy filter by content (including text found in images), source app or kind; `app:name` keeps only clips from that app, `in:name` only clips in that collection |
 | <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>PgUp</kbd> / <kbd>PgDn</kbd>, <kbd>Home</kbd> / <kbd>End</kbd> (<kbd>Ctrl</kbd>+<kbd>Home</kbd> / <kbd>End</kbd>) | Move the selection |
-| <kbd>Enter</kbd> | Paste |
+| <kbd>Enter</kbd> | Paste (with several clips selected: paste them as one plain text, one per line) |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Paste as plain text |
 | <kbd>Alt</kbd>+<kbd>1</kbd> … <kbd>Alt</kbd>+<kbd>9</kbd> | Paste the Nth visible item (pins come first, so <kbd>Alt</kbd>+<kbd>1</kbd> is the first pin) |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Quick actions for the selected clip (type to filter, <kbd>Enter</kbd> runs, <kbd>Esc</kbd> closes) |
-| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Pin / unpin |
-| <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Delete the item |
+| <kbd>Ctrl</kbd>+click, <kbd>Shift</kbd>+click | Select or unselect a clip; select a range |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Select or unselect the highlighted clip (the keyboard's <kbd>Ctrl</kbd>+click) |
+| <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Shift</kbd>+<kbd>↓</kbd> | Extend the selection |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select every visible clip |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Quick actions for the selected clip (type to filter, <kbd>Enter</kbd> runs, <kbd>Esc</kbd> closes); with several clips selected, **Move to collection…** |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Pin / unpin (the whole selection, if there is one) |
+| <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Delete the item (a selection of several asks first; <kbd>Ctrl</kbd>+<kbd>Delete</kbd> again confirms) |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Cycle the kind filter: all → text → url → color → code → image → files → snippets |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Show / hide the preview panel |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Switch the previewed image between fit and 100% |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Open settings |
-| <kbd>Esc</kbd> | Clear the search; if it is empty, close the palette (in settings: back to the palette) |
+| <kbd>Esc</kbd> | Clear the selection, then the search, then an empty type filter (back to All); otherwise close the palette (in settings: back to the palette) |
 | *your own* | Paste a pinned clip or snippet that has its own shortcut, from any app (global) |
 
 The tray icon menu lets you open the palette or settings, pause capture, clear history (pinned items are kept), or quit.
@@ -97,13 +106,14 @@ If another program already uses your shortcut, Wincy can't register it: it opens
 
 ### Search
 
-Type a few letters of anything in the clip: its text, the text Wincy found in an image, the source app or the kind. Add `app:<name>` to keep only clips copied from apps whose name contains `<name>` (case-insensitive, without `.exe`); repeat it to allow several apps.
+Type a few letters of anything in the clip: its text, the text Wincy found in an image, the source app or the kind. Add `app:<name>` to keep only clips copied from apps whose name contains `<name>` (case-insensitive, without `.exe`); repeat it to allow several apps. `in:<name>` works the same way for [collections](#collections): it keeps only clips in a collection whose name contains `<name>`.
 
 | Query | Finds |
 |---|---|
 | `invoice` | clips containing something like "invoice", including screenshots of one |
 | `app:code debounce` | "debounce" in clips copied from VS Code (`Code.exe`) |
 | `app:chrome app:edge` | everything copied from Chrome or Edge |
+| `in:work` | the clips in your "Work" collection |
 
 Text in images is recognized in the background with the Windows OCR engine, in one of your Windows display languages; nothing is uploaded. If no OCR language is installed, images are still saved, just not searchable by their text. To turn it off, use Settings → **Recognize text in images**.
 
@@ -119,9 +129,28 @@ Press <kbd>Ctrl</kbd>+<kbd>K</kbd> (or click **Actions** in the footer) to see w
 | Link | **Open in browser** (http, https and mailto links) |
 | Files | **Show in Explorer** (the first file) |
 | Color | Paste as HEX, RGB or HSL |
+| Any clip | **Move to collection…** |
 | Pinned clip | **Set shortcut…** |
 
 Transformed text is pasted as plain text. The clip in your history stays as it was, and the transformed text is not added to it.
+
+### Selecting several clips
+
+<kbd>Ctrl</kbd>+click adds a clip to the selection or takes it out (from the keyboard: move to it with the arrows and press <kbd>Ctrl</kbd>+<kbd>Enter</kbd>), <kbd>Shift</kbd>+click selects a range, <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Shift</kbd>+<kbd>↓</kbd> extends it from the keyboard and <kbd>Ctrl</kbd>+<kbd>A</kbd> selects every visible clip. The footer shows how many are selected.
+
+- <kbd>Enter</kbd> pastes them in list order as one plain text, one clip per line. Images and files are left out, and the footer says how many.
+- <kbd>Ctrl</kbd>+<kbd>P</kbd> pins them all, or unpins them all when every one is already pinned.
+- <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes them after a confirmation.
+- <kbd>Ctrl</kbd>+<kbd>K</kbd> moves them to a collection.
+- <kbd>Esc</kbd> clears the selection.
+
+Snippets can't be selected this way.
+
+### Collections
+
+Collections are named groups for pinned clips, such as "Work" or "Addresses". Press <kbd>Ctrl</kbd>+<kbd>K</kbd> on a clip, choose **Move to collection…** and pick one, or **New collection…** to create it on the spot. Moving a clip to a collection also pins it; unpinning it takes it out.
+
+In the list, pins without a collection come first under **Pinned**, then each collection under its own name. Type `in:work` to see only that collection. Rename, reorder and delete collections in Settings → **Collections**; deleting one keeps its clips pinned. Export and import include collections.
 
 ### Snippets
 
@@ -164,6 +193,7 @@ Pinned items are kept until you delete them. Everything else is trimmed to the h
 |---|---|
 | History database | `%APPDATA%\dev.wincy.app\wincy.db` (SQLite) |
 | Copied images and thumbnails | `%APPDATA%\dev.wincy.app\images\` |
+| App icons | `%APPDATA%\dev.wincy.app\icons\` (one small PNG per app you copied from; removed when no clip from that app is left) |
 | Settings | `%APPDATA%\dev.wincy.app\settings.json` (the app config folder) |
 | Logs | `%LOCALAPPDATA%\dev.wincy.app\logs\` (rotated at about 1 MB; never contain clip contents) |
 

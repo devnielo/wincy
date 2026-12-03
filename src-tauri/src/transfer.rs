@@ -1,5 +1,7 @@
-//! Export / import of the history and snippets (`*.wincy.json`, format version 1).
+//! Export / import of the history, collections and snippets (`*.wincy.json`). Format version 2
+//! added collections; version 1 files still import.
 
+use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
@@ -16,9 +18,10 @@ use crate::db::{self, NewClip, Snippet};
 use crate::{AppState, detect, ocr, shortcuts, snippets};
 
 const FORMAT: &str = "wincy-export";
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 const MAX_FILE_BYTES: u64 = 512 << 20;
 const MAX_ITEMS: usize = 100_000;
+const MAX_COLLECTIONS: usize = 1_000;
 const MAX_FILES_PER_CLIP: usize = 10_000;
 /// Longest Windows path, in UTF-16 units; also bounds `sourceApp`.
 const MAX_PATH_LEN: usize = 32_767;
@@ -33,6 +36,9 @@ struct ExportClip {
     source_app: Option<String>,
     pinned: bool,
     shortcut: Option<String>,
+    /// Name of the clip's collection (version 2).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    collection: Option<String>,
     created_at: i64,
     updated_at: i64,
     use_count: i64,
@@ -57,6 +63,9 @@ struct ExportFile {
     format: String,
     version: u32,
     exported_at: i64,
+    /// Collection names in their order; absent in version 1 files.
+    #[serde(default)]
+    collections: Vec<String>,
     clips: Vec<ExportClip>,
     snippets: Vec<ExportSnippet>,
 }
@@ -93,13 +102,14 @@ fn check_path(path: &str) -> Result<PathBuf, String> {
 pub fn export(app: &AppHandle, path: &str, include_images: bool) -> Result<ExportResult, String> {
     let path = check_path(path)?;
     let state = app.state::<AppState>();
-    let (clips, snippets) = {
+    let (clips, snippets, collections) = {
         let conn = state.db.lock().unwrap();
-        (export_clips(&conn), db::snippets(&conn))
+        (export_clips(&conn), db::snippets(&conn), collection_names(&conn))
     };
-    let (clips, snippets) = (clips.map_err(err)?, snippets.map_err(err)?);
+    let (clips, snippets, collections) =
+        (clips.map_err(err)?, snippets.map_err(err)?, collections.map_err(err)?);
     let images = include_images.then_some(state.images_dir.as_path());
-    let result = write_file(&path, clips, &snippets, images)
+    let result = write_file(&path, clips, &snippets, &collections, images)
         .map_err(|e| format!("Could not write the file: {e}"))?;
     log::info!(
         "exported {} clips and {} snippets",
@@ -113,11 +123,16 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+fn collection_names(conn: &Connection) -> rusqlite::Result<Vec<String>> {
+    Ok(db::collections(conn)?.into_iter().map(|c| c.name).collect())
+}
+
 /// Every clip with the hash that names its image file.
 fn export_clips(conn: &Connection) -> rusqlite::Result<Vec<(String, ExportClip)>> {
     let mut stmt = conn.prepare(
         "SELECT hash, kind, text, html, files, source_app, pinned, shortcut, created_at,
-                updated_at, use_count, ocr_text
+                updated_at, use_count, ocr_text,
+                (SELECT name FROM collections WHERE id = clips.collection_id)
          FROM clips ORDER BY pinned DESC, updated_at DESC",
     )?;
     stmt.query_map([], |r| {
@@ -132,6 +147,7 @@ fn export_clips(conn: &Connection) -> rusqlite::Result<Vec<(String, ExportClip)>
                 source_app: r.get(5)?,
                 pinned: r.get(6)?,
                 shortcut: r.get(7)?,
+                collection: r.get(12)?,
                 created_at: r.get(8)?,
                 updated_at: r.get(9)?,
                 use_count: r.get(10)?,
@@ -149,6 +165,7 @@ fn write_file(
     path: &Path,
     clips: Vec<(String, ExportClip)>,
     snippets: &[Snippet],
+    collections: &[String],
     images: Option<&Path>,
 ) -> std::io::Result<ExportResult> {
     let result = ExportResult {
@@ -158,7 +175,7 @@ fn write_file(
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);
-    let done = write_json(&tmp, clips, snippets, images)
+    let done = write_json(&tmp, clips, snippets, collections, images)
         .and_then(|()| {
             // Import refuses larger files: such a backup could never be restored.
             if std::fs::metadata(&tmp)?.len() > MAX_FILE_BYTES {
@@ -180,14 +197,17 @@ fn write_json(
     file: &Path,
     clips: Vec<(String, ExportClip)>,
     snippets: &[Snippet],
+    collections: &[String],
     images: Option<&Path>,
 ) -> std::io::Result<()> {
     let mut w = BufWriter::new(File::create(file)?);
     write!(
         w,
-        r#"{{"format":"{FORMAT}","version":{VERSION},"exportedAt":{},"clips":["#,
+        r#"{{"format":"{FORMAT}","version":{VERSION},"exportedAt":{},"collections":"#,
         db::now_ms()
     )?;
+    serde_json::to_writer(&mut w, collections)?;
+    w.write_all(br#","clips":["#)?;
     for (i, (hash, mut clip)) in clips.into_iter().enumerate() {
         if i > 0 {
             w.write_all(b",")?;
@@ -233,11 +253,14 @@ fn read_file(path: &Path, max_bytes: u64) -> Result<ExportFile, String> {
                 e.column()
             )
         })?;
-    if data.format != FORMAT || data.version != VERSION || data.exported_at < 0 {
+    if data.format != FORMAT || !(1..=VERSION).contains(&data.version) || data.exported_at < 0 {
         return Err("Not a Wincy export, or made by a newer version of Wincy".into());
     }
-    if data.clips.len() > MAX_ITEMS || data.snippets.len() > MAX_ITEMS {
+    if data.clips.len().max(data.snippets.len()) > MAX_ITEMS {
         return Err(format!("Too many items (max {MAX_ITEMS})"));
+    }
+    if data.collections.len() > MAX_COLLECTIONS {
+        return Err(format!("Too many collections (max {MAX_COLLECTIONS})"));
     }
     Ok(data)
 }
@@ -257,8 +280,14 @@ pub fn import(app: &AppHandle, path: &str) -> Result<ImportResult, String> {
         .collect();
     let (result, ocr_pending, trimmed) = {
         let mut conn = state.db.lock().unwrap();
-        let (result, ocr_pending) = match store(&mut conn, clips, file.snippets, &settings.shortcut)
-        {
+        let stored = store(
+            &mut conn,
+            clips,
+            file.snippets,
+            &file.collections,
+            &settings.shortcut,
+        );
+        let (result, ocr_pending) = match stored {
             Ok(stored) => stored,
             Err(e) => {
                 // Rolled back: drop the images written for it, except those an existing clip uses.
@@ -297,10 +326,37 @@ struct Prepared {
     clip: NewClip,
     pinned: bool,
     shortcut: Option<String>,
+    collection: Option<String>,
     created_at: i64,
     updated_at: i64,
     use_count: i64,
     ocr_text: Option<String>,
+}
+
+/// The collection with this name (case ignored), created at the end when new.
+/// `None` for an invalid name. `known`: lowercased name → id, read once for the whole import
+/// (a table scan per clip would be quadratic, with the database locked).
+fn collection_id(
+    conn: &Connection,
+    known: &mut HashMap<String, i64>,
+    name: &str,
+) -> rusqlite::Result<Option<i64>> {
+    let Some(name) = db::collection_name(name) else {
+        return Ok(None);
+    };
+    let key = name.to_lowercase();
+    if let Some(&id) = known.get(&key) {
+        return Ok(Some(id));
+    }
+    // Clips can name collections the file's list lacks: the same cap applies to them.
+    if known.len() >= MAX_COLLECTIONS {
+        return Ok(None);
+    }
+    let id = db::save_collection(conn, None, name)?.map(|c| c.id);
+    if let Some(id) = id {
+        known.insert(key, id);
+    }
+    Ok(id)
 }
 
 /// `None` for each skipped clip.
@@ -315,17 +371,26 @@ fn prepare_all(
         .collect()
 }
 
-/// Merges the clips and snippets in one transaction. Returns the counts and the hashes of
+/// Merges the collections, clips and snippets in one transaction. Returns the counts and the hashes of
 /// added images without OCR text.
 fn store(
     conn: &mut Connection,
     clips: Vec<Option<Prepared>>,
     snippets: Vec<ExportSnippet>,
+    collections: &[String],
     main_shortcut: &str,
 ) -> rusqlite::Result<(ImportResult, Vec<String>)> {
     let mut result = ImportResult::default();
     let mut ocr_pending = Vec::new();
     let tx = conn.transaction()?;
+    let mut known: HashMap<String, i64> = db::collections(&tx)?
+        .into_iter()
+        .map(|c| (c.name.to_lowercase(), c.id))
+        .collect();
+    // Before the clips, so new collections keep the file's order.
+    for name in collections {
+        collection_id(&tx, &mut known, name)?;
+    }
     for p in clips {
         let Some(p) = p else {
             result.skipped += 1;
@@ -364,12 +429,21 @@ fn store(
         } else {
             result.merged += 1;
         }
-        // The file's pinned state and shortcut only win over an unpinned clip.
+        // The file's pinned state, collection and shortcut only win over an unpinned clip.
         let pinned = p.pinned
             && tx.execute(
                 "UPDATE clips SET pinned = 1 WHERE hash = ?1 AND pinned = 0",
                 params![p.clip.hash],
             )? > 0;
+        if pinned
+            && let Some(name) = &p.collection
+            && let Some(id) = collection_id(&tx, &mut known, name)?
+        {
+            tx.execute(
+                "UPDATE clips SET collection_id = ?2 WHERE hash = ?1",
+                params![p.clip.hash, id],
+            )?;
+        }
         if let (true, Some(text)) = (pinned, p.shortcut)
             && let Ok(text) = shortcuts::validate(&tx, main_shortcut, &text, None)
         {
@@ -472,6 +546,7 @@ fn prepare(c: ExportClip, ignore_secrets: bool, images_dir: &Path) -> Option<Pre
         clip,
         pinned: c.pinned,
         shortcut: c.shortcut,
+        collection: c.collection,
         created_at,
         updated_at,
         use_count: c.use_count.max(0),
@@ -511,7 +586,7 @@ mod tests {
         images_dir: &Path,
     ) -> rusqlite::Result<(ImportResult, Vec<String>)> {
         let clips = prepare_all(file.clips, ignore_secrets, images_dir);
-        store(conn, clips, file.snippets, main_shortcut)
+        store(conn, clips, file.snippets, &file.collections, main_shortcut)
     }
 
     fn db() -> Connection {
@@ -571,13 +646,17 @@ mod tests {
              INSERT INTO clips (hash, kind, image_w, image_h, ocr_text, created_at, updated_at)
                  VALUES ('{hash}', 'image', 2, 3, 'seen', 12, 22);
              INSERT INTO snippets (name, body, shortcut, created_at, updated_at)
-                 VALUES ('Sig', 'Regards, {{date}}', 'Ctrl+Alt+S', 1, 2);"
+                 VALUES ('Sig', 'Regards, {{date}}', 'Ctrl+Alt+S', 1, 2);
+             INSERT INTO collections (name, position, created_at) VALUES ('Empty', 0, 1), ('Work', 1, 1);
+             UPDATE clips SET collection_id = 2 WHERE hash = 't';"
         ))
         .unwrap();
         let path = src_dir.0.join("out.wincy.json");
         let clips = export_clips(&src).unwrap();
         let snippets = db::snippets(&src).unwrap();
-        let written = write_file(&path, clips, &snippets, Some(&src_dir.images())).unwrap();
+        let names = collection_names(&src).unwrap();
+        let written =
+            write_file(&path, clips, &snippets, &names, Some(&src_dir.images())).unwrap();
         assert_eq!(
             written,
             ExportResult {
@@ -587,6 +666,8 @@ mod tests {
         );
 
         let mut dst = db();
+        // An existing collection is matched by name, whatever the case.
+        db::save_collection(&dst, None, "WORK").unwrap();
         let file = read_file(&path, MAX_FILE_BYTES).unwrap();
         let (result, ocr) = import_into(&mut dst, file, "Alt+V", true, &dst_dir.images()).unwrap();
         assert_eq!(
@@ -603,6 +684,9 @@ mod tests {
         let url = clips.iter().find(|c| c.kind == "url").unwrap();
         assert!(url.pinned && url.has_html);
         assert_eq!(url.shortcut.as_deref(), Some("Alt+Shift+M"));
+        assert_eq!(collection_names(&dst).unwrap(), ["WORK", "Empty"]);
+        assert_eq!(url.collection_id, db::find_collection(&dst, "work").unwrap());
+        assert!(clips.iter().filter(|c| c.kind != "url").all(|c| c.collection_id.is_none()));
         assert_eq!((url.created_at, url.updated_at, url.use_count), (10, 20, 3));
         assert_eq!(url.source_app.as_deref(), Some("chrome.exe"));
         let image = clips.iter().find(|c| c.kind == "image").unwrap();
@@ -645,10 +729,11 @@ mod tests {
         );
         assert_eq!(db::count(&dst).unwrap(), 3);
         assert_eq!(db::snippets(&dst).unwrap().len(), 1);
+        assert_eq!(collection_names(&dst).unwrap().len(), 2);
 
         // Without images, the image clip is listed but cannot be restored.
         let clips = export_clips(&src).unwrap();
-        write_file(&path, clips, &[], None).unwrap();
+        write_file(&path, clips, &[], &[], None).unwrap();
         let mut empty = db();
         let file = read_file(&path, MAX_FILE_BYTES).unwrap();
         let (r, _) = import_into(&mut empty, file, "Alt+V", true, &dst_dir.images()).unwrap();
@@ -771,7 +856,9 @@ mod tests {
             "not json".into(),
             "[]".into(),
             ok.replace("wincy-export", "other"),
-            ok.replace(r#""version":1"#, r#""version":2"#),
+            ok.replace(r#""version":1"#, r#""version":3"#),
+            ok.replace(r#""version":1"#, r#""version":0"#),
+            ok.replace(r#""exportedAt":5"#, r#""exportedAt":5,"collections":"Work""#),
             ok.replace(r#""exportedAt":5"#, r#""exportedAt":5,"extra":1"#),
             ok.replace(r#""useCount":0"#, r#""useCount":"zero""#),
             ok.replace(r#""useCount":0"#, r#""useCount":0,"evil":true"#),
@@ -780,7 +867,27 @@ mod tests {
             assert!(import(&mut conn, &bad, &dir).is_err(), "{bad}");
         }
         assert_eq!(db::count(&conn).unwrap(), 0);
+        // A version 1 file has no collections; a version 2 file may name them.
         assert!(import(&mut conn, &ok, &dir).is_ok());
+        let v2 = envelope(
+            &[
+                clip_json("text", r#","text":"in","collection":"New""#)
+                    .replace(r#""pinned":false"#, r#""pinned":true"#),
+                // Only pinned clips are in a collection; an invalid name is no collection.
+                clip_json("text", r#","text":"loose","collection":"New""#),
+                clip_json("text", r#","text":"blank","collection":" ""#)
+                    .replace(r#""pinned":false"#, r#""pinned":true"#),
+            ],
+            "",
+        )
+        .replace(r#""version":1"#, r#""version":2,"collections":["Listed", ""]"#);
+        assert_eq!(import(&mut conn, &v2, &dir).unwrap().added, 3);
+        assert_eq!(collection_names(&conn).unwrap(), ["Listed", "New"]);
+        let clips = db::list(&conn, &dir.images(), 10).unwrap();
+        let get = |t: &str| clips.iter().find(|c| c.preview == t).unwrap();
+        assert_eq!(get("in").collection_id, db::find_collection(&conn, "new").unwrap());
+        assert_eq!((get("loose").pinned, get("loose").collection_id), (false, None));
+        assert_eq!((get("blank").pinned, get("blank").collection_id), (true, None));
         // Errors never echo file contents.
         let e = import(
             &mut conn,

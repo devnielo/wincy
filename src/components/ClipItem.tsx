@@ -1,6 +1,6 @@
 import { Kbd } from "@heroui/react";
-import { Braces, Pin, PinOff, Trash2 } from "lucide-react";
-import { memo, type ReactNode } from "react";
+import { Braces, Check, Pin, PinOff, Trash2 } from "lucide-react";
+import { memo, type MouseEvent, type ReactNode } from "react";
 import { fileSrc } from "../api";
 import { relativeTime, useI18n, type Translate } from "../i18n";
 import { parseColor, toRgbString } from "../lib/color";
@@ -89,28 +89,33 @@ interface RowProps {
   id: string;
   index: number;
   selected: boolean;
+  /** Part of the multi-selection. */
+  marked?: boolean;
+  /** A multi-selection exists (in it or not). */
+  multi?: boolean;
+  /** Just captured: animates in. */
+  fresh?: boolean;
   onHover: (index: number) => void;
-  onPick: (index: number) => void;
+  onPick: (index: number, e: MouseEvent) => void;
   children: ReactNode;
 }
 
-function Row({ id, index, selected, onHover, onPick, children }: RowProps) {
+function Row({ id, index, selected, marked = false, multi = false, fresh = false, onHover, onPick, children }: RowProps) {
   return (
     <div
       id={id}
       role="option"
-      aria-selected={selected}
+      aria-selected={multi ? marked : selected}
       // Keep keyboard focus in the search input.
       onMouseDown={(e) => e.preventDefault()}
       onMouseMove={() => !selected && onHover(index)}
-      onClick={() => onPick(index)}
+      onClick={(e) => onPick(index, e)}
       style={{ height: ROW_HEIGHT }}
-      className={`relative mx-1.5 flex cursor-default items-center gap-3 rounded-md px-2.5 ${
-        selected ? "bg-(--wincy-selected) before:absolute before:inset-y-3 before:left-0 before:w-[3px] before:rounded-full before:bg-accent" : ""
-      }`}
+      // The selected row's background is the list's gliding highlight (ClipList), under this row.
+      className={`wincy-row relative mx-1.5 flex cursor-default items-center gap-3 rounded-md px-2.5 ${marked ? "bg-accent/12" : ""} ${fresh ? "wincy-new" : ""}`}
     >
       {children}
-      <IndexKeycap index={index} />
+      {marked ? <Check size={15} strokeWidth={2.5} className="mx-1 shrink-0 text-accent" aria-hidden /> : <IndexKeycap index={index} />}
     </div>
   );
 }
@@ -120,7 +125,7 @@ interface SnippetProps {
   index: number;
   selected: boolean;
   onHover: (index: number) => void;
-  onPick: (index: number) => void;
+  onPick: (index: number, e: MouseEvent) => void;
 }
 
 export const SnippetItem = memo(function SnippetItem({ snippet, ...row }: SnippetProps) {
@@ -142,27 +147,38 @@ interface Props {
   clip: ClipSummary;
   index: number;
   selected: boolean;
+  marked: boolean;
+  multi: boolean;
+  fresh: boolean;
+  /** Name of the collection the clip is in: the group headers are hidden from screen readers. */
+  collection?: string;
   onHover: (index: number) => void;
-  onPick: (index: number) => void;
+  onPick: (index: number, e: MouseEvent) => void;
 }
 
-export const ClipItem = memo(function ClipItem({ clip, index, selected, onHover, onPick }: Props) {
+export const ClipItem = memo(function ClipItem({ clip, index, selected, marked, multi, fresh, collection, onHover, onPick }: Props) {
   const { t, locale } = useI18n();
+  // The row buttons act on one clip: with a multi-selection the footer's act on all of it.
+  const actions = selected && !multi;
   return (
-    <Row id={`clip-${clip.id}`} index={index} selected={selected} onHover={onHover} onPick={onPick}>
+    <Row id={`clip-${clip.id}`} index={index} selected={selected} marked={marked} multi={multi} fresh={fresh} onHover={onHover} onPick={onPick}>
       <span className="flex w-7 shrink-0 justify-center">
         <Leading clip={clip} />
       </span>
       <span className={`min-w-0 flex-1 truncate ${clip.kind === "code" ? "font-mono text-[12.5px]" : "text-[13.5px]"}`}>
         {label(clip, t)}
       </span>
-      {clip.pinned && !selected && <Pin size={13} className="shrink-0 rotate-45 text-accent" aria-label={t("pinned")} />}
+      {clip.pinned && !actions && <Pin size={13} className="shrink-0 rotate-45 text-accent" aria-label={t("pinned")} />}
+      {collection && <span className="sr-only">{collection}</span>}
       {clip.shortcut && <ShortcutKeycap shortcut={clip.shortcut} />}
-      <span className="max-w-36 shrink-0 truncate text-xs text-muted">
-        {clip.sourceApp ? `${clip.sourceApp.replace(/\.exe$/i, "")} · ` : ""}
-        {relativeTime(clip.updatedAt, locale)}
+      <span className="flex max-w-36 shrink-0 items-center gap-1.5 text-xs text-muted">
+        {clip.appIcon && <img src={fileSrc(clip.appIcon)} alt="" draggable={false} className="size-4 shrink-0" />}
+        <span className="truncate">
+          {clip.sourceApp ? `${clip.sourceApp.replace(/\.exe$/i, "")} · ` : ""}
+          {relativeTime(clip.updatedAt, locale)}
+        </span>
       </span>
-      {selected && <RowActions pinned={clip.pinned} />}
+      {actions && <RowActions pinned={clip.pinned} />}
     </Row>
   );
 });

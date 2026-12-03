@@ -85,7 +85,7 @@ Check **Actions → Release → submit-store** for the upload result and **Partn
 1. Cut the release as in [RELEASING.md](RELEASING.md) and download the **msix** artifact.
 2. [Partner Center](https://partner.microsoft.com/dashboard) → Apps and games → **Wincy Clipboard** → **Start update** (the first time: **Start your submission**).
 3. **Packages**: remove the previous package, upload `Wincy_X.Y.Z.0_x64.msix`, keep only **Windows 10/11 Desktop** as device family.
-4. **Store listings**: check English (United States) and Spanish (Spain) below; add "What's new in this version" from `CHANGELOG.md`.
+4. **Store listings**: check English (United States) and Spanish (Spain) below; add "What's new in this version" from the listing text below (rewrite it from `CHANGELOG.md` for each version).
 5. First submission only:
    - **Pricing and availability**: Free, all markets.
    - **Properties**: category, privacy policy URL, support contact (below).
@@ -118,16 +118,35 @@ Check **Actions → Release → submit-store** for the upload result and **Partn
 ```
 Command palette next to your mouse cursor (Alt+V)
 Text, rich text, images, files, links, colors and code
-Fuzzy search, kind filters and app: filter
+Fuzzy search, kind filters, app: and in: filters
 Finds text inside images with Windows OCR
 Enter pastes into the previous app; Shift+Enter as plain text
 Quick actions: change case, format JSON, Base64 and URL encode
 Snippets with variables like {date} and {clipboard}
-Pins and global shortcuts for pinned clips and snippets
+Pins, named collections and global shortcuts for pins and snippets
+Select several clips to paste, pin, delete or move them together
+Date groups and the icon of the app each clip came from
 Export and import your history
 Private: local only, skips password managers and secrets
-Light, dark or system theme with accent colors
+Light, dark or system theme, accent colors and a Glass style
 English and Spanish
+```
+
+**What's new in this version** (0.4.0):
+
+```
+Wincy 0.4 makes the history easier to scan and to organize.
+
+- Glass style: a see-through window that blurs the desktop behind it, with three transparency levels (Settings → Appearance). Classic stays the default.
+- Collections: group your pinned clips under names such as "Work". Ctrl+K → Move to collection, and type in:work to see only that one.
+- Multi-select: Ctrl+Click, Shift+Click, Shift+Up/Down or Ctrl+A, then paste the clips as one text, pin, delete or move them together.
+- Date groups: Pinned, Today, Yesterday, This week and Older.
+- App icons: each clip shows the icon of the app it was copied from.
+- Richer preview: colored code, images at fit or 100% (Ctrl+0) with dimensions and file size, clearer links and file lists.
+- A three-step welcome on first run, and empty states that tell you what to do next.
+- Smoother, short animations that respect the Windows animation setting.
+
+Everything still stays on your PC.
 ```
 
 **Keywords** (up to 7):
@@ -159,16 +178,35 @@ clipboard, clipboard manager, clipboard history, copy paste, snippets, productiv
 ```
 Paleta de comandos junto al cursor del ratón (Alt+V)
 Texto, texto enriquecido, imágenes, archivos, enlaces, colores y código
-Búsqueda difusa, filtros por tipo y filtro app:
+Búsqueda difusa, filtros por tipo y filtros app: e in:
 Encuentra texto dentro de imágenes con el OCR de Windows
 Intro pega en la aplicación anterior; Mayús+Intro como texto sin formato
 Acciones rápidas: mayúsculas, formatear JSON, Base64 y URL
 Plantillas con variables como {date} y {clipboard}
-Fijados y atajos globales para elementos fijados y plantillas
+Fijados, colecciones con nombre y atajos globales para fijados y plantillas
+Selecciona varios elementos para pegarlos, fijarlos, eliminarlos o moverlos juntos
+Grupos por fecha y el icono de la aplicación de origen de cada elemento
 Exporta e importa tu historial
 Privado: solo local, ignora gestores de contraseñas y secretos
-Tema claro, oscuro o del sistema con colores de acento
+Tema claro, oscuro o del sistema, colores de acento y estilo Cristal
 Inglés y español
+```
+
+**Novedades de esta versión** (0.4.0):
+
+```
+Wincy 0.4 hace el historial más fácil de recorrer y de organizar.
+
+- Estilo Cristal: una ventana translúcida que desenfoca el escritorio, con tres niveles de transparencia (Ajustes → Apariencia). El estilo Clásico sigue siendo el predeterminado.
+- Colecciones: agrupa tus elementos fijados con nombres como «Trabajo». Ctrl+K → Mover a una colección, y escribe in:trabajo para ver solo esa.
+- Selección múltiple: Ctrl+Clic, Mayús+Clic, Mayús+Arriba/Abajo o Ctrl+A, y después pega los elementos como un solo texto, fíjalos, elimínalos o muévelos juntos.
+- Grupos por fecha: Fijados, Hoy, Ayer, Esta semana y Anteriores.
+- Iconos de aplicación: cada elemento muestra el icono de la aplicación desde la que se copió.
+- Vista previa más completa: código coloreado, imágenes ajustadas o al 100 % (Ctrl+0) con dimensiones y tamaño de archivo, enlaces y listas de archivos más claros.
+- Una bienvenida en tres pasos en el primer inicio y pantallas vacías que indican qué hacer.
+- Animaciones breves y más suaves, que respetan el ajuste de animaciones de Windows.
+
+Todo sigue quedándose en tu PC.
 ```
 
 **Palabras clave:**

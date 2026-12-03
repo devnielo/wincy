@@ -5,14 +5,8 @@ import { api, errorMessage } from "../api";
 import { useI18n } from "../i18n";
 import { useClipboardStore } from "../store/useClipboardStore";
 import type { Snippet, SnippetInput } from "../types";
+import type { Confirm } from "./ConfirmDialog";
 import { keycap, ShortcutRecorder } from "./ShortcutRecorder";
-
-export interface Confirm {
-  title: string;
-  body: string;
-  action: string;
-  run: () => void;
-}
 
 function Editor({ initial, onDone }: { initial: SnippetInput; onDone: () => void }) {
   const { t } = useI18n();

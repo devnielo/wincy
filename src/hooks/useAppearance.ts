@@ -20,6 +20,13 @@ export function useAppearance() {
   const dark = useDark();
   const accent = useClipboardStore((s) => s.settings?.accent ?? "windows");
   const systemAccent = useClipboardStore((s) => s.status?.systemAccent ?? null);
+  const style = useClipboardStore((s) => s.settings?.style ?? "classic");
+  const transparency = useClipboardStore((s) => s.settings?.transparency ?? "medium");
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.style = style;
+    document.documentElement.dataset.transparency = transparency;
+  }, [style, transparency]);
 
   useLayoutEffect(() => {
     const root = document.documentElement;

@@ -9,12 +9,12 @@ use tauri_plugin_opener::OpenerExt;
 
 use serde::Serialize;
 
-use crate::db::{self, Clip, ClipSummary, ShortcutTarget, Snippet};
+use crate::db::{self, Clip, ClipSummary, Collection, ShortcutTarget, Snippet};
 use crate::settings::{self, Settings};
 use crate::snippets::{self, SnippetInput};
 use crate::status::Status;
 use crate::transfer::{self, ExportResult, ImportResult};
-use crate::{AppState, LOG_FILE, clipboard, ocr, paste, paths, shortcuts, tray, window};
+use crate::{AppState, LOG_FILE, clipboard, icons, ocr, paste, paths, shortcuts, tray, window};
 
 /// Unpinned clips `get_clips` loads; larger histories are searched with `search_clips`.
 const LOADED_UNPINNED: u32 = 2000;
@@ -27,6 +27,13 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
+/// After deleting clips: drops the cached icons of apps the history no longer names.
+fn prune_icons(state: &AppState, conn: &rusqlite::Connection) {
+    if let Ok(apps) = db::source_apps(conn) {
+        icons::load(&icons::dir(&state.images_dir), &apps);
+    }
+}
+
 fn changed(app: &AppHandle) {
     let _ = app.emit("clips-changed", ());
 }
@@ -36,6 +43,8 @@ pub struct ClipPage {
     clips: Vec<ClipSummary>,
     /// All clips in the database, pinned included.
     total: i64,
+    /// Read under the same lock as `clips`, so every `collectionId` has its name.
+    collections: Vec<Collection>,
 }
 
 #[tauri::command]
@@ -45,6 +54,7 @@ pub async fn get_clips(app: AppHandle) -> Res<ClipPage> {
     Ok(ClipPage {
         clips: db::list(&conn, &state.images_dir, LOADED_UNPINNED).map_err(err)?,
         total: db::count(&conn).map_err(err)?,
+        collections: db::collections(&conn).map_err(err)?,
     })
 }
 
@@ -167,15 +177,87 @@ pub async fn import_history(app: AppHandle, path: String) -> Res<ImportResult> {
 
 #[tauri::command]
 pub async fn delete_clip(app: AppHandle, id: i64) -> Res<()> {
+    delete_clips(app, vec![id]).await
+}
+
+/// Deletes a multi-selection at once: one statement, one `clips-changed`.
+#[tauri::command]
+pub async fn delete_clips(app: AppHandle, ids: Vec<i64>) -> Res<()> {
     let state = app.state::<AppState>();
     let images = {
         let conn = state.db.lock().unwrap();
-        let images = db::delete(&conn, id).map_err(err)?;
+        let images = db::delete_many(&conn, &ids).map_err(err)?;
         db::checkpoint(&conn);
+        prune_icons(&state, &conn);
         images
     };
     db::remove_images(&state.images_dir, &images);
     shortcuts::sync(&app);
+    changed(&app);
+    Ok(())
+}
+
+/// Pins or unpins a multi-selection at once (not a toggle, so a stale list cannot flip the wrong way).
+#[tauri::command]
+pub async fn set_clips_pinned(app: AppHandle, ids: Vec<i64>, pinned: bool) -> Res<()> {
+    let state = app.state::<AppState>();
+    {
+        let conn = state.db.lock().unwrap();
+        db::set_pinned(&conn, &ids, pinned).map_err(err)?;
+    }
+    if !pinned {
+        shortcuts::sync(&app);
+    }
+    changed(&app);
+    Ok(())
+}
+
+/// Creates (`id = None`) or renames a collection.
+#[tauri::command]
+pub async fn save_collection(app: AppHandle, id: Option<i64>, name: String) -> Res<Collection> {
+    // Codes, not sentences: these two are everyday validation, which the frontend translates.
+    let name = db::collection_name(&name).ok_or("collection-name-invalid")?;
+    let saved = {
+        let state = app.state::<AppState>();
+        let conn = state.db.lock().unwrap();
+        if db::find_collection(&conn, name)
+            .map_err(err)?
+            .is_some_and(|other| Some(other) != id)
+        {
+            return Err("collection-name-taken".into());
+        }
+        db::save_collection(&conn, id, name)
+            .map_err(err)?
+            .ok_or("Collection not found")?
+    };
+    changed(&app);
+    Ok(saved)
+}
+
+/// The collection's clips stay pinned.
+#[tauri::command]
+pub async fn delete_collection(app: AppHandle, id: i64) -> Res<()> {
+    db::delete_collection(&app.state::<AppState>().db.lock().unwrap(), id).map_err(err)?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn reorder_collections(app: AppHandle, ids: Vec<i64>) -> Res<()> {
+    db::reorder_collections(&app.state::<AppState>().db.lock().unwrap(), &ids).map_err(err)?;
+    changed(&app);
+    Ok(())
+}
+
+/// Moves clips (one, or a multi-selection) into a collection, which pins them; `None` takes them out.
+#[tauri::command]
+pub async fn set_clips_collection(
+    app: AppHandle,
+    ids: Vec<i64>,
+    collection_id: Option<i64>,
+) -> Res<()> {
+    db::set_collection(&app.state::<AppState>().db.lock().unwrap(), &ids, collection_id)
+        .map_err(|_| "Collection not found")?;
     changed(&app);
     Ok(())
 }
@@ -189,6 +271,7 @@ pub fn clear(app: &AppHandle) -> Res<()> {
         let conn = state.db.lock().unwrap();
         let images = db::clear(&conn).map_err(err)?;
         db::checkpoint(&conn);
+        prune_icons(&state, &conn);
         images
     };
     db::remove_images(&state.images_dir, &images);
@@ -209,6 +292,7 @@ pub fn expire(app: &AppHandle) {
         let expired = db::expire(&conn, cutoff);
         if matches!(expired, Ok((n, _)) if n > 0) {
             db::checkpoint(&conn);
+            prune_icons(&state, &conn);
         }
         expired
     };
@@ -250,6 +334,11 @@ pub async fn set_preview(app: AppHandle, id: Option<i64>) -> Res<()> {
     let handle = app.clone();
     app.run_on_main_thread(move || window::set_preview(&handle, id))
         .map_err(err)
+}
+
+#[tauri::command]
+pub async fn zoom_preview(app: AppHandle) {
+    window::zoom_preview(&app);
 }
 
 #[tauri::command]

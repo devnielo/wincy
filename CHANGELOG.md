@@ -5,6 +5,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-03
+
+### Added
+
+- Glass style: Settings → **Appearance** → **Style** switches between **Classic** and the new **Glass**, a see-through window that blurs the desktop behind it, with lighter surfaces. **Transparency** (Low, Medium, High) sets how much shows through; even at High, text keeps a readable contrast over a very dark or very bright desktop. It works with the light and dark themes and every accent color; Classic stays the default.
+- Date groups: the history list is split by small headers that stay at the top while you scroll: **Pinned**, **Today**, **Yesterday**, **This week** and **Older**. The arrow keys and Alt+1..9 skip them, and they disappear while you search (results are ordered by relevance).
+- Empty states that tell you what to do next: an empty history shows how to start and the shortcut that opens Wincy; a search with no results names what you searched and offers **Clear search** (Esc); an empty type filter offers **Show all clips** (Esc); and the Snippets filter links to Settings → **Snippets** (Ctrl+,).
+- Multi-selection in the palette: **Ctrl+Click** adds or removes a clip, **Shift+Click** selects a range, **Ctrl+Enter** adds or removes the highlighted clip from the keyboard, **Shift+↑/↓** extends a range and **Ctrl+A** selects every visible clip. The footer shows how many are selected; **Enter** pastes them in list order as one plain text, one clip per line (images and files are skipped, and the footer says so), **Ctrl+P** pins or unpins them all, **Ctrl+Delete** deletes them after a confirmation, and **Esc** clears the selection before it closes the palette. Snippets are not multi-selectable.
+- Collections: named groups for pinned clips, such as "Work" or "Addresses". **Ctrl+K → Move to collection…** puts the selected clip (or every clip of a multi-selection) in a collection, which also pins it, and **New collection…** creates one on the spot. In the list, pinned clips are grouped under their collection's name, with the others under **Pinned**. Type `in:work` in the search to see only that collection. Settings → **Collections** renames, reorders and deletes them; deleting a collection keeps its clips pinned. Export and import include collections, and backups made by older versions still import.
+- Richer preview panel: images fit the panel and show their dimensions and file size, and a click on the image or **Ctrl+0** switches between fit and 100%; code clips are coloured (comments, strings, numbers and keywords); links show the site name large with the rest of the address dimmed; copied files are listed by name with an icon for their type and their folder underneath; text clips also show their word count. Nothing is downloaded for any of this.
+- First-run welcome: the first time Wincy opens after a new install, three short steps show the shortcut that opens it, how to search, filter and paste, and what stays private. **Enter** goes on, **Esc** skips, and it never comes back on its own; Settings → **About** → **Show welcome again** brings it back. People updating from an earlier version normally don't see it (only if they never changed a setting and their history is empty).
+- App icons: each clip shows the real icon of the app it was copied from, next to its name in the list and in the preview's **Source** row. Icons are read from the app when you copy and kept on your PC only; clips copied before this version show the icon once you copy from that app again. An app's icon is deleted when you delete or clear its last clip.
+
+### Changed
+
+- **Ctrl+A** now selects every visible clip instead of the search text (it still selects the text when the list is empty or shows snippets). With several clips selected, **Ctrl+Delete** asks before deleting; deleting a single clip is as before.
+- **Esc** now steps back one thing at a time: it clears the selection, then the search, then an empty type filter, and only then closes the palette.
+- In the preview details, an image's **Size** is now **Dimensions**, next to the new **File size**.
+- The history database is upgraded automatically for collections; nothing is lost.
+- Backups exported by 0.4 need Wincy 0.4 or later to import (they carry collections); older backups still import here.
+- Smoother palette: the content fades in when Wincy opens, the selection glides from row to row, a new clip drops into the top of the list, and the quick actions, the welcome steps, Settings and the preview fade or slide in. Everything is short (under a fifth of a second), never delays typing or pasting, and is switched off when Windows has animation effects turned off.
+
 ## [0.3.1] - 2026-12-02
 
 ### Fixed
@@ -72,7 +94,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Settings: shortcut, history size, launch at startup, paste directly, capture images, theme, language (English, Spanish).
 - Signed auto-updates from GitHub Releases.
 
-[Unreleased]: https://github.com/devnielo/wincy/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/devnielo/wincy/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/devnielo/wincy/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/devnielo/wincy/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/devnielo/wincy/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/devnielo/wincy/compare/v0.2.0...v0.2.1

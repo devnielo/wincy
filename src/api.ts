@@ -9,6 +9,7 @@ import type {
   Clip,
   ClipPage,
   ClipSummary,
+  Collection,
   ExportResult,
   ImportResult,
   PaletteShownPayload,
@@ -55,6 +56,12 @@ export const api = {
   pasteClip: (id: number, plain: boolean) => call<void>("paste_clip", { id, plain }),
   togglePin: (id: number) => call<boolean>("toggle_pin", { id }),
   deleteClip: (id: number) => call<void>("delete_clip", { id }),
+  deleteClips: (ids: number[]) => call<void>("delete_clips", { ids }),
+  setClipsPinned: (ids: number[], pinned: boolean) => call<void>("set_clips_pinned", { ids, pinned }),
+  saveCollection: (id: number | null, name: string) => call<Collection>("save_collection", { id, name }),
+  deleteCollection: (id: number) => call<void>("delete_collection", { id }),
+  reorderCollections: (ids: number[]) => call<void>("reorder_collections", { ids }),
+  setClipsCollection: (ids: number[], collectionId: number | null) => call<void>("set_clips_collection", { ids, collectionId }),
   clearHistory: () => call<void>("clear_history"),
   getSettings: () => call<Settings>("get_settings"),
   saveSettings: (settings: Settings) => call<Settings>("save_settings", { settings }),
@@ -63,6 +70,7 @@ export const api = {
   setPaused: (paused: boolean) => call<boolean>("set_paused", { paused }),
   openDataDir: () => call<void>("open_data_dir"),
   setPreview: (id: number | null) => call<void>("set_preview", { id }),
+  zoomPreview: () => call<void>("zoom_preview"),
   getStatus: () => call<Status>("get_status"),
   copyDiagnostics: () => call<string>("copy_diagnostics"),
   openLogDir: () => call<void>("open_log_dir"),
@@ -74,6 +82,8 @@ export interface EventMap {
   "settings-changed": Settings;
   // The backend only sends ids; null comes from the browser mock, which has no window to hide.
   "preview-clip": { id: number | null };
+  /** Ctrl+0 in the palette: the preview switches its image between fit and 100%. */
+  "preview-zoom": null;
   "status-changed": Status;
   "snippets-changed": null;
   /** A pin/snippet shortcut was pressed while Wincy was in front: it was ignored. */

@@ -17,6 +17,8 @@ pub struct ClipSummary {
     pub image_size: Option<(u32, u32)>,
     pub files: Option<Vec<String>>,
     pub source_app: Option<String>,
+    /// Absolute path of the source app's cached icon (see `icons`).
+    pub app_icon: Option<String>,
     pub pinned: bool,
     pub created_at: i64,
     pub updated_at: i64,
@@ -25,6 +27,8 @@ pub struct ClipSummary {
     pub ocr_text: Option<String>,
     /// Global shortcut that pastes this (pinned) clip.
     pub shortcut: Option<String>,
+    /// The collection this (pinned) clip is in.
+    pub collection_id: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -34,6 +38,8 @@ pub struct Clip {
     pub summary: ClipSummary,
     pub text: Option<String>,
     pub html: Option<String>,
+    /// Size of the full PNG on disk (image only).
+    pub image_bytes: Option<u64>,
 }
 
 /// A freshly captured clip, ready to be upserted.
@@ -86,6 +92,8 @@ pub fn checkpoint(conn: &Connection) {
 
 // Each step bumps `user_version` in its own transaction. A newer version (downgraded app) is left as is.
 pub(crate) fn migrate(conn: &Connection) -> Result<()> {
+    // Per connection: without it, deleting a collection would not release its clips (ON DELETE SET NULL).
+    conn.pragma_update(None, "foreign_keys", "ON")?;
     let version: i32 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
     if version < 1 {
         conn.execute_batch(
@@ -174,6 +182,37 @@ pub(crate) fn migrate(conn: &Connection) -> Result<()> {
              COMMIT;"
         ))?;
     }
+    if version < 4 {
+        // Same downgrade case as above: rerunning this step must be harmless.
+        let has_collection: bool = conn.query_row(
+            "SELECT COUNT(*) > 0 FROM pragma_table_info('clips') WHERE name = 'collection_id'",
+            [],
+            |r| r.get(0),
+        )?;
+        let alter = if has_collection {
+            ""
+        } else {
+            "ALTER TABLE clips ADD COLUMN collection_id INTEGER
+                 REFERENCES collections (id) ON DELETE SET NULL;"
+        };
+        conn.execute_batch(&format!(
+            "BEGIN;
+             CREATE TABLE IF NOT EXISTS collections (
+                 id          INTEGER PRIMARY KEY,
+                 name        TEXT NOT NULL UNIQUE COLLATE NOCASE,
+                 position    INTEGER NOT NULL,
+                 created_at  INTEGER NOT NULL
+             );
+             {alter}
+             PRAGMA user_version = 4;
+             COMMIT;"
+        ))?;
+    }
+    // v0.3 unpins without knowing the column (it leaves user_version at 4): only pins are in collections.
+    conn.execute(
+        "UPDATE clips SET collection_id = NULL WHERE pinned = 0 AND collection_id IS NOT NULL",
+        [],
+    )?;
     Ok(())
 }
 
@@ -261,13 +300,25 @@ pub fn clear(conn: &Connection) -> Result<Vec<String>> {
     .map(|(_, images)| images)
 }
 
-pub fn delete(conn: &Connection, id: i64) -> Result<Vec<String>> {
+/// Deletes several clips in one statement, so all or none go. Returns the hashes of deleted images.
+pub fn delete_many(conn: &Connection, ids: &[i64]) -> Result<Vec<String>> {
     delete_returning(
         conn,
-        "DELETE FROM clips WHERE id = ?1 RETURNING kind, hash",
-        params![id],
+        "DELETE FROM clips WHERE id IN (SELECT value FROM json_each(?1)) RETURNING kind, hash",
+        params![serde_json::to_string(ids).unwrap_or_default()],
     )
     .map(|(_, images)| images)
+}
+
+/// Pins or unpins several clips in one statement. Unpinning also clears their shortcuts
+/// and takes them out of their collections.
+pub fn set_pinned(conn: &Connection, ids: &[i64], pinned: bool) -> Result<usize> {
+    conn.execute(
+        "UPDATE clips SET pinned = ?2, shortcut = CASE WHEN ?2 THEN shortcut ELSE NULL END,
+                collection_id = CASE WHEN ?2 THEN collection_id ELSE NULL END
+         WHERE id IN (SELECT value FROM json_each(?1))",
+        params![serde_json::to_string(ids).unwrap_or_default(), pinned],
+    )
 }
 
 fn delete_returning(
@@ -290,10 +341,18 @@ fn delete_returning(
     Ok((count, images))
 }
 
-/// Unpinning also clears the clip's shortcut.
+/// Every app the history names (the icon cache keeps only these).
+pub fn source_apps(conn: &Connection) -> Result<Vec<String>> {
+    conn.prepare("SELECT DISTINCT source_app FROM clips WHERE source_app IS NOT NULL")?
+        .query_map([], |r| r.get(0))?
+        .collect()
+}
+
+/// Unpinning also clears the clip's shortcut and takes it out of its collection.
 pub fn toggle_pin(conn: &Connection, id: i64) -> Result<bool> {
     conn.query_row(
-        "UPDATE clips SET pinned = 1 - pinned, shortcut = CASE WHEN pinned THEN NULL ELSE shortcut END
+        "UPDATE clips SET pinned = 1 - pinned, shortcut = CASE WHEN pinned THEN NULL ELSE shortcut END,
+                collection_id = CASE WHEN pinned THEN NULL ELSE collection_id END
          WHERE id = ?1 RETURNING pinned",
         params![id],
         |r| r.get(0),
@@ -310,14 +369,17 @@ pub fn mark_used(conn: &Connection, id: i64) -> Result<()> {
 
 // substr counts characters, not bytes, so previews never split a code point.
 const SUMMARY_COLUMNS: &str = "id, kind, substr(text, 1, 500), html IS NOT NULL, files, image_w, image_h, \
-     source_app, pinned, created_at, updated_at, use_count, hash, substr(ocr_text, 1, 500), shortcut";
+     source_app, pinned, created_at, updated_at, use_count, hash, substr(ocr_text, 1, 500), shortcut, \
+     collection_id";
 
-/// All pinned clips plus the newest `unpinned` others; pinned first, then by `updated_at` desc.
+/// All pinned clips plus the newest `unpinned` others; pinned first (loose pins, then each
+/// collection in its order), then by `updated_at` desc.
 pub fn list(conn: &Connection, images_dir: &Path, unpinned: u32) -> Result<Vec<ClipSummary>> {
     let mut stmt = conn.prepare(&format!(
         "SELECT {SUMMARY_COLUMNS} FROM clips WHERE pinned = 1 OR id IN
              (SELECT id FROM clips WHERE pinned = 0 ORDER BY updated_at DESC LIMIT ?1)
-         ORDER BY pinned DESC, updated_at DESC"
+         ORDER BY pinned DESC, (SELECT position FROM collections WHERE id = clips.collection_id),
+                  collection_id, updated_at DESC"
     ))?;
     stmt.query_map(params![unpinned], |r| summary(r, images_dir))?
         .collect()
@@ -391,13 +453,19 @@ pub fn get(conn: &Connection, id: i64, images_dir: &Path) -> Result<Option<Clip>
         &format!("SELECT {SUMMARY_COLUMNS}, text, html, ocr_text FROM clips WHERE id = ?1"),
         params![id],
         |r| {
+            let summary = ClipSummary {
+                ocr_text: r.get(18)?,
+                ..summary(r, images_dir)?
+            };
             Ok(Clip {
-                summary: ClipSummary {
-                    ocr_text: r.get(17)?,
-                    ..summary(r, images_dir)?
-                },
-                text: r.get(15)?,
-                html: r.get(16)?,
+                image_bytes: summary
+                    .image_path
+                    .as_ref()
+                    .and_then(|p| std::fs::metadata(p).ok())
+                    .map(|m| m.len()),
+                summary,
+                text: r.get(16)?,
+                html: r.get(17)?,
             })
         },
     )
@@ -420,8 +488,12 @@ fn summary(r: &Row, images_dir: &Path) -> Result<ClipSummary> {
         Some(f) => f.join("\n"),
         None => r.get::<_, Option<String>>(2)?.unwrap_or_default(),
     };
+    let source_app: Option<String> = r.get(7)?;
     Ok(ClipSummary {
         id: r.get(0)?,
+        app_icon: source_app
+            .as_deref()
+            .and_then(|app| crate::icons::path(images_dir, app)),
         thumb_path: path(thumb_path(images_dir, &hash)),
         image_path: path(image_path(images_dir, &hash)),
         kind,
@@ -429,13 +501,14 @@ fn summary(r: &Row, images_dir: &Path) -> Result<ClipSummary> {
         has_html: r.get(3)?,
         image_size: size,
         files,
-        source_app: r.get(7)?,
+        source_app,
         pinned: r.get(8)?,
         created_at: r.get(9)?,
         updated_at: r.get(10)?,
         use_count: r.get(11)?,
         ocr_text: r.get(13)?,
         shortcut: r.get(14)?,
+        collection_id: r.get(15)?,
     })
 }
 
@@ -577,6 +650,101 @@ pub fn delete_snippet(conn: &Connection, id: i64) -> Result<()> {
     Ok(())
 }
 
+/// A named group of pinned clips. A clip is in at most one.
+#[derive(Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Collection {
+    pub id: i64,
+    pub name: String,
+    pub position: i64,
+    pub created_at: i64,
+}
+
+const COLLECTION_COLUMNS: &str = "id, name, position, created_at";
+const MAX_COLLECTION_NAME: usize = 40;
+
+fn collection_row(r: &Row) -> Result<Collection> {
+    Ok(Collection {
+        id: r.get(0)?,
+        name: r.get(1)?,
+        position: r.get(2)?,
+        created_at: r.get(3)?,
+    })
+}
+
+/// The trimmed name, or `None` when it is empty or too long (in characters).
+pub fn collection_name(name: &str) -> Option<&str> {
+    let name = name.trim();
+    (1..=MAX_COLLECTION_NAME)
+        .contains(&name.chars().count())
+        .then_some(name)
+}
+
+pub fn collections(conn: &Connection) -> Result<Vec<Collection>> {
+    conn.prepare(&format!(
+        "SELECT {COLLECTION_COLUMNS} FROM collections ORDER BY position, id"
+    ))?
+    .query_map([], collection_row)?
+    .collect()
+}
+
+/// The collection with this name, ignoring case. Compared here because SQLite's NOCASE
+/// (the column's backstop) only folds ASCII.
+pub fn find_collection(conn: &Connection, name: &str) -> Result<Option<i64>> {
+    let wanted = name.to_lowercase();
+    Ok(collections(conn)?
+        .into_iter()
+        .find(|c| c.name.to_lowercase() == wanted)
+        .map(|c| c.id))
+}
+
+/// Adds a collection at the end (`id = None`) or renames one. `None` when the id does not exist.
+pub fn save_collection(conn: &Connection, id: Option<i64>, name: &str) -> Result<Option<Collection>> {
+    match id {
+        None => conn.query_row(
+            &format!(
+                "INSERT INTO collections (name, position, created_at)
+                 VALUES (?1, (SELECT COALESCE(MAX(position) + 1, 0) FROM collections), ?2)
+                 RETURNING {COLLECTION_COLUMNS}"
+            ),
+            params![name, now_ms()],
+            collection_row,
+        ),
+        Some(id) => conn.query_row(
+            &format!(
+                "UPDATE collections SET name = ?2 WHERE id = ?1 RETURNING {COLLECTION_COLUMNS}"
+            ),
+            params![id, name],
+            collection_row,
+        ),
+    }
+    .optional()
+}
+
+/// Its clips stay pinned (`ON DELETE SET NULL`).
+pub fn delete_collection(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("DELETE FROM collections WHERE id = ?1", params![id])?;
+    Ok(())
+}
+
+/// Collections take the position of their id in `ids`; ids that are missing keep theirs.
+pub fn reorder_collections(conn: &Connection, ids: &[i64]) -> Result<()> {
+    conn.execute(
+        "UPDATE collections SET position = j.key FROM json_each(?1) AS j WHERE j.value = collections.id",
+        params![serde_json::to_string(ids).unwrap_or_default()],
+    )?;
+    Ok(())
+}
+
+/// Moves clips into a collection, which pins them; `None` takes them out and leaves them pinned.
+pub fn set_collection(conn: &Connection, ids: &[i64], collection: Option<i64>) -> Result<usize> {
+    conn.execute(
+        "UPDATE clips SET collection_id = ?2, pinned = CASE WHEN ?2 IS NULL THEN pinned ELSE 1 END
+         WHERE id IN (SELECT value FROM json_each(?1))",
+        params![serde_json::to_string(ids).unwrap_or_default(), collection],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -618,6 +786,37 @@ mod tests {
     }
 
     #[test]
+    fn bulk_delete_and_pin() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        for h in ["a", "b", "c", "d"] {
+            upsert(&conn, &text_clip(h)).unwrap();
+        }
+        let all = list(&conn, Path::new("x"), 2000).unwrap();
+        let id = |h: &str| all.iter().find(|c| c.preview == format!("text {h}")).unwrap().id;
+
+        assert_eq!(set_pinned(&conn, &[id("a"), id("b")], true).unwrap(), 2);
+        set_clip_shortcut(&conn, id("a"), Some("Alt+Shift+M")).unwrap();
+        // Pinning again is not a toggle; unpinning drops the shortcut.
+        set_pinned(&conn, &[id("a"), id("c")], true).unwrap();
+        let pinned = |h: &str| get(&conn, id(h), Path::new("x")).unwrap().unwrap().summary.pinned;
+        assert!(pinned("a") && pinned("b") && pinned("c") && !pinned("d"));
+        set_pinned(&conn, &[id("a")], false).unwrap();
+        assert!(!pinned("a"));
+        assert!(shortcuts(&conn).unwrap().is_empty());
+
+        // Unknown ids are ignored, pinned clips go too, the rest stay (also in the search index).
+        delete_many(&conn, &[id("b"), id("d"), 9999]).unwrap();
+        delete_many(&conn, &[]).unwrap();
+        let left = list(&conn, Path::new("x"), 2000).unwrap();
+        let mut texts: Vec<_> = left.iter().map(|c| c.preview.as_str()).collect();
+        texts.sort_unstable();
+        assert_eq!(texts, ["text a", "text c"]);
+        assert!(search(&conn, Path::new("x"), "b", 10, 2000).unwrap().is_empty());
+        assert_eq!(search(&conn, Path::new("x"), "c", 10, 2000).unwrap().len(), 1);
+    }
+
+    #[test]
     fn migrates_v1_database_and_survives_downgrade() {
         let conn = Connection::open_in_memory().unwrap();
         conn.execute_batch(
@@ -636,7 +835,7 @@ mod tests {
         let version: i32 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
         let clips = list(&conn, Path::new("x"), 2000).unwrap();
         assert_eq!(clips.len(), 2);
         assert!(clips.iter().all(|c| c.ocr_text.is_none()));
@@ -687,6 +886,34 @@ mod tests {
             .collect();
         assert_eq!(left, ["text old-pinned", "text new"]);
     }
+
+    #[test]
+    fn get_reports_the_image_file_size() {
+        let dir = std::env::temp_dir().join(format!("wincy-db-bytes-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        let image = NewClip {
+            kind: "image",
+            text: None,
+            image_size: Some((4, 2)),
+            ..text_clip("img")
+        };
+        upsert(&conn, &image).unwrap();
+        upsert(&conn, &text_clip("txt")).unwrap();
+        let all = list(&conn, &dir, 2000).unwrap();
+        let bytes = |kind: &str| {
+            let id = all.iter().find(|c| c.kind == kind).unwrap().id;
+            get(&conn, id, &dir).unwrap().unwrap().image_bytes
+        };
+        // The file is not there yet (or was removed by hand): no size, not an error.
+        assert_eq!(bytes("image"), None);
+        std::fs::write(image_path(&dir, "img"), [0u8; 1234]).unwrap();
+        assert_eq!(bytes("image"), Some(1234));
+        assert_eq!(bytes("text"), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn corrupt_database_is_moved_aside() {
         let dir = std::env::temp_dir().join(format!("wincy-db-test-{}", std::process::id()));
@@ -750,7 +977,7 @@ mod tests {
         let version: i32 = conn
             .pragma_query_value(None, "user_version", |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
         let x = Path::new("x");
         assert_eq!(list(&conn, x, 2000).unwrap().len(), 3);
         assert!(
@@ -800,7 +1027,7 @@ mod tests {
         assert!(search(&conn, x, "alpha", 10, 2000).unwrap().is_empty());
         assert_eq!(search(&conn, x, "gamma", 10, 2000).unwrap().len(), 1);
         let id = search(&conn, x, "beta", 10, 2000).unwrap()[0].id;
-        delete(&conn, id).unwrap();
+        delete_many(&conn, &[id]).unwrap();
         assert!(search(&conn, x, "beta", 10, 2000).unwrap().is_empty());
         let integrity: rusqlite::Result<()> = conn
             .execute_batch("INSERT INTO clips_fts (clips_fts, rank) VALUES ('integrity-check', 1)");
@@ -909,6 +1136,98 @@ mod tests {
         assert!(shortcuts(&conn).unwrap().is_empty());
         assert!(toggle_pin(&conn, id).unwrap());
         assert_eq!(list(&conn, Path::new("x"), 10).unwrap()[0].shortcut, None);
+    }
+
+    #[test]
+    fn migrates_v3_database_to_collections() {
+        let conn = v2_database();
+        migrate(&conn).unwrap();
+        // Back to what v0.3 left on disk: no collections table, no collection_id column.
+        conn.execute_batch(
+            "DROP TABLE collections;
+             ALTER TABLE clips DROP COLUMN collection_id;
+             PRAGMA user_version = 3;",
+        )
+        .unwrap();
+        migrate(&conn).unwrap();
+        let x = Path::new("x");
+        let clips = list(&conn, x, 2000).unwrap();
+        assert_eq!(clips.len(), 3);
+        assert!(clips.iter().all(|c| c.collection_id.is_none()));
+        assert!(clips.iter().any(|c| c.pinned && c.preview == "fn debounce() {}"));
+        assert_eq!(search(&conn, x, "cafe", 10, 2000).unwrap().len(), 1);
+        assert!(collections(&conn).unwrap().is_empty());
+        // Running the step again (downgrade and back) keeps collections and their clips.
+        let work = save_collection(&conn, None, "Work").unwrap().unwrap();
+        set_collection(&conn, &[clips[0].id], Some(work.id)).unwrap();
+        conn.pragma_update(None, "user_version", 3).unwrap();
+        migrate(&conn).unwrap();
+        assert_eq!(collections(&conn).unwrap(), [work]);
+        assert_eq!(list(&conn, x, 2000).unwrap()[0].collection_id, Some(1));
+        // v0.3 opened this database and unpinned the clip: it must not stay in the collection.
+        conn.execute("UPDATE clips SET pinned = 0", []).unwrap();
+        migrate(&conn).unwrap();
+        assert!(list(&conn, x, 2000).unwrap().iter().all(|c| c.collection_id.is_none()));
+    }
+
+    #[test]
+    fn collections_group_pinned_clips() {
+        let conn = Connection::open_in_memory().unwrap();
+        migrate(&conn).unwrap();
+        for (n, h) in ["a", "b", "c", "d"].into_iter().enumerate() {
+            upsert(&conn, &text_clip(h)).unwrap();
+            conn.execute("UPDATE clips SET updated_at = ?2 WHERE hash = ?1", params![h, n as i64])
+                .unwrap();
+        }
+        let x = Path::new("x");
+        let id = |h: &str| -> i64 {
+            conn.query_row("SELECT id FROM clips WHERE hash = ?1", [h], |r| r.get(0))
+                .unwrap()
+        };
+        let order = || -> Vec<String> {
+            list(&conn, x, 2000)
+                .unwrap()
+                .into_iter()
+                .map(|c| c.preview.replace("text ", ""))
+                .collect()
+        };
+        let work = save_collection(&conn, None, "Work").unwrap().unwrap();
+        let home = save_collection(&conn, None, "Año").unwrap().unwrap();
+        assert_eq!((work.position, home.position), (0, 1));
+        // Names are unique whatever the case, also beyond ASCII.
+        assert!(save_collection(&conn, None, "WORK").is_err());
+        assert_eq!(find_collection(&conn, "AÑO").unwrap(), Some(home.id));
+        assert_eq!(find_collection(&conn, "none").unwrap(), None);
+        assert_eq!(collection_name("  Work "), Some("Work"));
+        assert_eq!(collection_name("  "), None);
+        assert_eq!(collection_name(&"x".repeat(41)), None);
+
+        // Moving into a collection pins; loose pins come first, then collections in order.
+        set_collection(&conn, &[id("a"), id("b")], Some(home.id)).unwrap();
+        set_collection(&conn, &[id("c")], Some(work.id)).unwrap();
+        toggle_pin(&conn, id("d")).unwrap();
+        assert_eq!(order(), ["d", "c", "b", "a"]);
+        reorder_collections(&conn, &[home.id, work.id]).unwrap();
+        assert_eq!(order(), ["d", "b", "a", "c"]);
+        assert_eq!(collections(&conn).unwrap()[0].name, "Año");
+        assert!(set_collection(&conn, &[id("d")], Some(999)).is_err());
+
+        // Renaming keeps the place; unpinning leaves the collection, in both commands.
+        let renamed = save_collection(&conn, Some(home.id), "Home").unwrap().unwrap();
+        assert_eq!((renamed.id, renamed.position), (home.id, 0));
+        assert!(save_collection(&conn, Some(999), "x").unwrap().is_none());
+        toggle_pin(&conn, id("a")).unwrap();
+        set_pinned(&conn, &[id("c")], false).unwrap();
+        let collection = |h: &str| get(&conn, id(h), x).unwrap().unwrap().summary.collection_id;
+        assert_eq!((collection("a"), collection("c")), (None, None));
+        // Taking a clip out, or deleting its collection, keeps it pinned.
+        set_collection(&conn, &[id("c")], Some(work.id)).unwrap();
+        set_collection(&conn, &[id("c")], None).unwrap();
+        delete_collection(&conn, home.id).unwrap();
+        let b = get(&conn, id("b"), x).unwrap().unwrap().summary;
+        assert!(b.pinned && b.collection_id.is_none());
+        assert!(get(&conn, id("c"), x).unwrap().unwrap().summary.pinned);
+        assert_eq!(collections(&conn).unwrap().len(), 1);
     }
 
     #[test]

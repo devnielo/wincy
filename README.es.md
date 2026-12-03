@@ -26,20 +26,24 @@
 
 - **Se abre donde estás:** la paleta de comandos aparece junto al cursor del ratón, no en una esquina de la pantalla.
 - **Todo lo que copias:** texto, texto enriquecido (HTML), imágenes, listas de archivos, URL, colores y código, detectados y etiquetados automáticamente.
-- **Búsqueda difusa** por contenido y aplicación de origen, con filtros rápidos por tipo (<kbd>Tab</kbd>) y un filtro `app:` (`app:chrome`). En historiales muy grandes, un índice de texto completo encuentra también los elementos antiguos.
+- **Búsqueda difusa** por contenido y aplicación de origen, con filtros rápidos por tipo (<kbd>Tab</kbd>), un filtro `app:` (`app:chrome`) y un filtro `in:` para colecciones (`in:trabajo`). En historiales muy grandes, un índice de texto completo encuentra también los elementos antiguos.
 - **Busca dentro de las imágenes:** el texto de las capturas de pantalla y otras imágenes copiadas se lee con el OCR que trae Windows, en tu PC, así que la búsqueda también las encuentra.
 - **Pega en cualquier sitio:** <kbd>Enter</kbd> pega directamente en la aplicación que estabas usando; <kbd>Shift</kbd>+<kbd>Enter</kbd> pega como texto sin formato.
 - **Pegado rápido:** <kbd>Alt</kbd>+<kbd>1</kbd>…<kbd>9</kbd> pega el elemento visible número N.
 - **Acciones rápidas:** <kbd>Ctrl</kbd>+<kbd>K</kbd> sobre un elemento para cambiar mayúsculas y minúsculas, recortarlo, formatear JSON, codificar o decodificar Base64 y URL, abrir un enlace, mostrar un archivo en el Explorador o pegar un color como HEX, RGB o HSL.
 - **Plantillas** para el texto que escribes una y otra vez, con variables como `{date}` y `{clipboard}` que se rellenan al pegar.
 - **Fijados:** los elementos fijados se conservan siempre y nunca se recortan del historial.
+- **Colecciones:** agrupa tus fijados con nombres como «Trabajo» o «Direcciones»; la lista muestra cada una bajo su propio encabezado.
+- **Selección múltiple:** marca varios elementos con <kbd>Ctrl</kbd>+clic, <kbd>Shift</kbd>+clic, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> o <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>↓</kbd> y pégalos como un solo texto, fíjalos, elimínalos o muévelos a una colección de una vez.
+- **Una lista fácil de recorrer:** los elementos se agrupan en Fijados, Hoy, Ayer, Esta semana y Anteriores, y cada uno muestra el icono de la aplicación desde la que se copió.
 - **Atajos globales** para elementos fijados y plantillas: pégalos en cualquier aplicación sin abrir la paleta.
 - **Exportar / importar** el historial y las plantillas a un archivo, como copia de seguridad o para llevarlos a otro PC.
-- **Panel de vista previa flotante** junto a la paleta (a la derecha o a la izquierda, donde quepa) que muestra completo el elemento seleccionado o bajo el ratón: textos largos, código, imágenes, colores y listas de archivos, con scroll.
+- **Panel de vista previa flotante** junto a la paleta (a la derecha o a la izquierda, donde quepa) que muestra completo el elemento seleccionado o bajo el ratón: textos largos, código coloreado, imágenes ajustadas o al 100 % con sus dimensiones y tamaño de archivo, enlaces, colores y listas de archivos, con scroll.
 - **También con el ratón:** arrastra la paleta desde la barra de búsqueda; cada atajo tiene su botón: pegar, texto plano, fijar, eliminar, pausar la captura, vista previa y ajustes.
 - **Privado por diseño:** todo en local; ignora los gestores de contraseñas, el contenido marcado como sensible y el texto que parece un secreto (claves privadas, tokens de API, números de tarjeta); puedes pausar la captura desde la bandeja y, si quieres, hacer que los elementos antiguos caduquen tras unos días.
 - **Ligero:** captura por eventos (sin sondeo), efecto translúcido nativo de Windows (Mica / Acrylic) y un binario Tauri pequeño.
-- **A tu gusto:** tema del sistema, claro u oscuro y un color de énfasis (el de Windows por defecto, u otro de siete).
+- **A tu gusto:** tema del sistema, claro u oscuro, un color de énfasis (el de Windows por defecto, u otro de siete) y dos estilos: Clásico o Cristal, translúcido y con transparencia ajustable.
+- **Una bienvenida breve** en el primer inicio enseña el atajo, lo básico y qué se queda en privado; sáltala con <kbd>Esc</kbd>.
 - **Actualizaciones automáticas firmadas** e interfaz en inglés y español, o una **versión portable** que lo guarda todo en su propia carpeta.
 
 ## Instalación
@@ -75,18 +79,23 @@ Copia como siempre. Cuando necesites algo de nuevo, pulsa <kbd>Alt</kbd>+<kbd>V<
 | Teclas | Acción |
 |---|---|
 | <kbd>Alt</kbd>+<kbd>V</kbd> | Abrir la paleta (global, configurable) |
-| *escribir* | Filtrar (búsqueda difusa) por contenido (también el texto de las imágenes), aplicación de origen o tipo; `app:nombre` deja solo lo copiado desde esa aplicación |
+| *escribir* | Filtrar (búsqueda difusa) por contenido (también el texto de las imágenes), aplicación de origen o tipo; `app:nombre` deja solo lo copiado desde esa aplicación, `in:nombre` solo lo que está en esa colección |
 | <kbd>↑</kbd> / <kbd>↓</kbd>, <kbd>RePág</kbd> / <kbd>AvPág</kbd>, <kbd>Inicio</kbd> / <kbd>Fin</kbd> (<kbd>Ctrl</kbd>+<kbd>Inicio</kbd> / <kbd>Fin</kbd>) | Mover la selección |
-| <kbd>Enter</kbd> | Pegar |
+| <kbd>Enter</kbd> | Pegar (con varios elementos seleccionados: pegarlos como un solo texto sin formato, uno por línea) |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Pegar como texto sin formato |
 | <kbd>Alt</kbd>+<kbd>1</kbd> … <kbd>Alt</kbd>+<kbd>9</kbd> | Pegar el elemento visible número N (los fijados van primero, así que <kbd>Alt</kbd>+<kbd>1</kbd> es el primer fijado) |
-| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Acciones rápidas del elemento seleccionado (escribe para filtrar, <kbd>Enter</kbd> ejecuta, <kbd>Esc</kbd> cierra) |
-| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Fijar / desfijar |
-| <kbd>Ctrl</kbd>+<kbd>Supr</kbd> | Eliminar el elemento |
+| <kbd>Ctrl</kbd>+clic, <kbd>Shift</kbd>+clic | Seleccionar o quitar un elemento; seleccionar un rango |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Seleccionar o quitar el elemento resaltado (el <kbd>Ctrl</kbd>+clic del teclado) |
+| <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Shift</kbd>+<kbd>↓</kbd> | Ampliar la selección |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Seleccionar todos los elementos visibles |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Acciones rápidas del elemento seleccionado (escribe para filtrar, <kbd>Enter</kbd> ejecuta, <kbd>Esc</kbd> cierra); con varios elementos seleccionados, **Mover a una colección…** |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Fijar / desfijar (toda la selección, si la hay) |
+| <kbd>Ctrl</kbd>+<kbd>Supr</kbd> | Eliminar el elemento (con varios seleccionados pregunta antes; <kbd>Ctrl</kbd>+<kbd>Supr</kbd> otra vez lo confirma) |
 | <kbd>Tab</kbd> / <kbd>Shift</kbd>+<kbd>Tab</kbd> | Cambiar el filtro de tipo: todo → texto → url → color → código → imagen → archivos → plantillas |
 | <kbd>Ctrl</kbd>+<kbd>Espacio</kbd> | Mostrar / ocultar la vista previa |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Cambiar la imagen de la vista previa entre ajustada y 100 % |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Abrir los ajustes |
-| <kbd>Esc</kbd> | Borrar la búsqueda; si está vacía, cerrar la paleta (en ajustes: volver a la paleta) |
+| <kbd>Esc</kbd> | Quitar la selección, después borrar la búsqueda y después salir de un filtro de tipo vacío (vuelve a Todo); si no hay nada de eso, cerrar la paleta (en ajustes: volver a la paleta) |
 | *el tuyo* | Pegar un elemento fijado o una plantilla que tenga su propio atajo, desde cualquier aplicación (global) |
 
 El menú del icono de la bandeja permite abrir la paleta o los ajustes, pausar la captura, borrar el historial (los fijados se conservan) o salir.
@@ -97,13 +106,14 @@ Si otro programa ya usa tu atajo, Wincy no puede registrarlo: al arrancar abre l
 
 ### Búsqueda
 
-Escribe unas letras de cualquier cosa del elemento: su texto, el texto que Wincy encontró en una imagen, la aplicación de origen o el tipo. Añade `app:<nombre>` para quedarte solo con lo copiado desde aplicaciones cuyo nombre contiene `<nombre>` (sin distinguir mayúsculas y sin `.exe`); repítelo para admitir varias aplicaciones.
+Escribe unas letras de cualquier cosa del elemento: su texto, el texto que Wincy encontró en una imagen, la aplicación de origen o el tipo. Añade `app:<nombre>` para quedarte solo con lo copiado desde aplicaciones cuyo nombre contiene `<nombre>` (sin distinguir mayúsculas y sin `.exe`); repítelo para admitir varias aplicaciones. `in:<nombre>` funciona igual con las [colecciones](#colecciones): deja solo los elementos de una colección cuyo nombre contiene `<nombre>`.
 
 | Búsqueda | Encuentra |
 |---|---|
 | `factura` | elementos que contienen algo parecido a "factura", también capturas de una |
 | `app:code debounce` | "debounce" en lo copiado desde VS Code (`Code.exe`) |
 | `app:chrome app:edge` | todo lo copiado desde Chrome o Edge |
+| `in:trabajo` | los elementos de tu colección «Trabajo» |
 
 El texto de las imágenes se reconoce en segundo plano con el motor OCR de Windows, en uno de tus idiomas de visualización de Windows; no se sube nada. Si no hay ningún idioma de OCR instalado, las imágenes se guardan igual, pero no se pueden buscar por su texto. Para desactivarlo, usa Ajustes → **Reconocer texto en imágenes**.
 
@@ -119,9 +129,28 @@ Pulsa <kbd>Ctrl</kbd>+<kbd>K</kbd> (o haz clic en **Acciones** en la barra infer
 | Enlace | **Abrir en el navegador** (enlaces http, https y mailto) |
 | Archivos | **Mostrar en el Explorador** (el primer archivo) |
 | Color | Pegar como HEX, RGB o HSL |
+| Cualquier elemento | **Mover a una colección…** |
 | Elemento fijado | **Asignar atajo…** |
 
 El texto transformado se pega sin formato. El elemento del historial no cambia y el texto transformado no se añade al historial.
+
+### Seleccionar varios elementos
+
+<kbd>Ctrl</kbd>+clic añade un elemento a la selección o lo quita (desde el teclado: ve hasta él con las flechas y pulsa <kbd>Ctrl</kbd>+<kbd>Enter</kbd>), <kbd>Shift</kbd>+clic selecciona un rango, <kbd>Shift</kbd>+<kbd>↑</kbd> / <kbd>Shift</kbd>+<kbd>↓</kbd> la amplía desde el teclado y <kbd>Ctrl</kbd>+<kbd>A</kbd> selecciona todos los elementos visibles. El pie muestra cuántos hay seleccionados.
+
+- <kbd>Enter</kbd> los pega en el orden de la lista como un solo texto sin formato, un elemento por línea. Las imágenes y los archivos se omiten, y el pie indica cuántos.
+- <kbd>Ctrl</kbd>+<kbd>P</kbd> los fija todos, o los desfija todos si ya estaban todos fijados.
+- <kbd>Ctrl</kbd>+<kbd>Supr</kbd> los elimina tras una confirmación.
+- <kbd>Ctrl</kbd>+<kbd>K</kbd> los mueve a una colección.
+- <kbd>Esc</kbd> quita la selección.
+
+Las plantillas no se pueden seleccionar así.
+
+### Colecciones
+
+Las colecciones son grupos con nombre para los elementos fijados, como «Trabajo» o «Direcciones». Pulsa <kbd>Ctrl</kbd>+<kbd>K</kbd> sobre un elemento, elige **Mover a una colección…** y escoge una, o **Nueva colección…** para crearla en el momento. Mover un elemento a una colección también lo fija; al desfijarlo sale de ella.
+
+En la lista, los fijados sin colección van primero, en **Fijados**, y después cada colección bajo su nombre. Escribe `in:trabajo` para ver solo esa colección. Cambia el nombre, el orden o elimina colecciones en Ajustes → **Colecciones**; al eliminar una, sus elementos siguen fijados. La exportación y la importación incluyen las colecciones.
 
 ### Plantillas
 
@@ -164,6 +193,7 @@ Los elementos fijados se conservan hasta que los eliminas. El resto se recorta a
 |---|---|
 | Base de datos del historial | `%APPDATA%\dev.wincy.app\wincy.db` (SQLite) |
 | Imágenes copiadas y miniaturas | `%APPDATA%\dev.wincy.app\images\` |
+| Iconos de aplicaciones | `%APPDATA%\dev.wincy.app\icons\` (un PNG pequeño por cada aplicación desde la que copiaste; se borra cuando no queda ningún elemento de esa aplicación) |
 | Ajustes | `%APPDATA%\dev.wincy.app\settings.json` (la carpeta de configuración de la app) |
 | Registros (logs) | `%LOCALAPPDATA%\dev.wincy.app\logs\` (rotan al llegar a 1 MB aprox.; nunca contienen lo que copias) |
 

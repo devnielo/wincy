@@ -29,6 +29,10 @@ pub struct Settings {
     /// 0 = never.
     pub expire_days: u32,
     pub ocr_images: bool,
+    pub style: Style,
+    pub transparency: Transparency,
+    /// False only on a fresh install, until the welcome is finished or skipped (see `first_run`).
+    pub onboarding_done: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -37,6 +41,23 @@ pub enum Theme {
     System,
     Light,
     Dark,
+}
+
+/// `Glass` swaps Mica for a see-through Acrylic backdrop and lighter surfaces.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Style {
+    Classic,
+    Glass,
+}
+
+/// How much of the desktop shows through the glass style.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Transparency {
+    Low,
+    Medium,
+    High,
 }
 
 /// Stored for the frontend only; `Windows` follows the system accent color.
@@ -89,6 +110,10 @@ impl Default for Settings {
             ignore_secrets: true,
             expire_days: 0,
             ocr_images: true,
+            style: Style::Classic,
+            transparency: Transparency::Medium,
+            // True, so a settings file written before 0.4 (no such field) never shows the welcome.
+            onboarding_done: true,
         }
     }
 }
@@ -134,14 +159,30 @@ fn path(app: &AppHandle) -> Result<PathBuf, String> {
         .join("settings.json"))
 }
 
+/// A fresh install has neither a settings file nor history. Upgrades have at least one of them:
+/// the file exists once any setting was changed, and the history is there otherwise.
+fn first_run(file_exists: bool, has_history: bool) -> bool {
+    !file_exists && !has_history
+}
+
 /// Never fails: a missing file yields defaults; an unreadable one is kept as `.bak` so
 /// the user's data is not silently overwritten on the next save.
-pub fn load(app: &AppHandle) -> Settings {
+pub fn load(app: &AppHandle, has_history: bool) -> Settings {
     let Ok(path) = path(app) else {
         return Settings::default();
     };
     let Ok(raw) = std::fs::read_to_string(&path) else {
-        return Settings::default();
+        let settings = Settings {
+            onboarding_done: !first_run(path.exists(), has_history),
+            ..Default::default()
+        };
+        // Written now: by the next start there is history, and the welcome would be lost if unseen.
+        if !settings.onboarding_done
+            && let Err(e) = write(&path, &settings)
+        {
+            log::warn!("settings: {e}");
+        }
+        return settings;
     };
     match serde_json::from_str::<Settings>(&raw) {
         Ok(mut s) => {
@@ -328,8 +369,8 @@ pub fn save(app: &AppHandle, new: Settings) -> Result<Settings, String> {
         }
     }
     commands::expire(app);
-    if old.theme != new.theme {
-        window::apply_theme(app, new.theme);
+    if (old.theme, old.style) != (new.theme, new.style) {
+        window::apply_theme(app, new.theme, new.style);
     }
     if new.ocr_images && !old.ocr_images {
         ocr::backfill(app);
@@ -354,6 +395,18 @@ mod tests {
         assert_eq!(s.accent, Accent::Windows);
         assert!(s.ignore_secrets && s.ocr_images);
         assert_eq!(s.expire_days, 0);
+        // A pre-0.4 file: the welcome is for fresh installs only.
+        assert!(s.onboarding_done);
+        let s: Settings = serde_json::from_str(r#"{"onboardingDone": false}"#).unwrap();
+        assert!(!s.onboarding_done);
+    }
+
+    #[test]
+    fn first_run_needs_no_file_and_no_history() {
+        assert!(first_run(false, false));
+        assert!(!first_run(true, false));
+        assert!(!first_run(false, true));
+        assert!(!first_run(true, true));
     }
 
     #[test]
