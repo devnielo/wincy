@@ -149,7 +149,7 @@ const en = {
         fragment: "pins",
         keys: ["Alt+1–9"],
         title: "Keeps your pins on top",
-        body: "Ctrl+P pins a clip. Pins are never trimmed, stay at the top of the list, and Alt+1 to Alt+9 pastes the first nine clips without looking. Give a pin its own shortcut and it pastes from any app, without opening Wincy.",
+        body: "Ctrl+P pins a clip. Pins are never trimmed, stay at the top of the list, and Alt+1 to Alt+9 pastes the first nine clips without looking. Group pins into named collections such as Work, and give a pin its own shortcut to paste it from any app without opening Wincy.",
       },
       {
         fragment: "plain",
@@ -161,7 +161,7 @@ const en = {
         fragment: "preview",
         keys: ["Ctrl+Space"],
         title: "Shows the whole clip",
-        body: "The selected clip opens in full beside the palette: code with its line breaks, long text, images, and colors with their HEX, RGB and HSL values.",
+        body: "The selected clip opens in full beside the palette: code in color with its line breaks, long text, images at fit or full size, links, files, and colors with their HEX, RGB and HSL values.",
       },
     ],
   },
@@ -171,18 +171,19 @@ const en = {
     typeLabel: "Just type",
     rows: [
       { keys: ["Alt+V"], action: "Open Wincy from any app (you can change it)" },
-      { keys: [], action: "Filter the list with fuzzy search; add app:chrome to see only what came from Chrome" },
+      { keys: [], action: "Filter the list with fuzzy search; add app:chrome to see only what came from Chrome, or in:work for one collection" },
       { keys: ["↑", "↓", "PageUp", "PageDown", "Home", "End"], action: "Move the selection" },
       { keys: ["Enter"], action: "Paste" },
       { keys: ["Shift+Enter"], action: "Paste as plain text" },
       { keys: ["Alt+1–9"], action: "Paste one of the first nine clips (pins come first)" },
-      { keys: ["Ctrl+K"], action: "Quick actions: change case, format JSON, decode Base64 or a URL, open a link, save as a snippet" },
+      { keys: ["Ctrl+Click", "Shift+Click", "Ctrl+Enter", "Shift+↑", "Shift+↓", "Ctrl+A"], action: "Select several clips, then paste them as one text, pin, delete or move them together" },
+      { keys: ["Ctrl+K"], action: "Quick actions: change case, format JSON, decode Base64 or a URL, open a link, save as a snippet, move to a collection" },
       { keys: ["Ctrl+P"], action: "Pin or unpin" },
       { keys: ["Ctrl+Delete"], action: "Delete the clip" },
       { keys: ["Tab", "Shift+Tab"], action: "Switch the type filter: all, text, links, colors, code, images, files, snippets" },
       { keys: ["Ctrl+Space"], action: "Show or hide the preview" },
       { keys: ["Ctrl+,"], action: "Open Settings" },
-      { keys: ["Esc"], action: "Clear the search; if it's already empty, close Wincy" },
+      { keys: ["Esc"], action: "Clear the selection, then the search, then an empty type filter; otherwise close Wincy" },
     ],
   },
   privacy: {
@@ -222,6 +223,8 @@ const en = {
       ["Text in images", "Searchable, with the OCR built into Windows", "No"],
       ["Quick paste", "Alt+1 … Alt+9", "No"],
       ["Type filters", "Text, links, colors, code, images, files", "No"],
+      ["Collections", "Named groups for your pins, with an in: search filter", "No"],
+      ["Several clips at once", "Select, then paste, pin, delete or move them together", "No"],
       ["Snippets", "Yes, with date, time and clipboard variables", "No"],
       ["Quick actions", "Change case, format JSON, Base64 and URL encode or decode", "No"],
       ["Export and import", "To a file on your PC", "No"],
@@ -279,7 +282,7 @@ const en = {
       },
       {
         q: "Where is my history stored?",
-        a: "In a SQLite database in your Windows user profile, inside Wincy's data folder. Copied images are saved there as PNG files. Settings has a button that opens the folder in File Explorer. The portable version keeps everything in a data folder next to wincy.exe instead.",
+        a: "In a SQLite database in your Windows user profile, inside Wincy's data folder. Copied images are saved there as PNG files, next to a small icon for each app you copied from. Settings has a button that opens the folder in File Explorer. The portable version keeps everything in a data folder next to wincy.exe instead.",
       },
       {
         q: "Can I back up my history or move it to another PC?",
@@ -295,7 +298,7 @@ const en = {
       },
       {
         q: "Does it work on Windows 10?",
-        a: "Yes. Wincy is built with Rust and Tauri on the WebView2 that ships with Windows, and it looks at home on both: Mica on Windows 11, Acrylic on Windows 10, with light and dark themes and the accent color of your choice.",
+        a: "Yes. Wincy is built with Rust and Tauri on the WebView2 that ships with Windows, and it looks at home on both: Mica on Windows 11, Acrylic on Windows 10, with light and dark themes, the accent color of your choice and an optional see-through Glass style.",
       },
       {
         q: "How do updates work?",

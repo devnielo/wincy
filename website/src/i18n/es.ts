@@ -133,7 +133,7 @@ const es: Dict = {
         fragment: "pins",
         keys: ["Alt+1–9"],
         title: "Deja arriba lo que fijas",
-        body: "Ctrl+P fija un elemento. Lo fijado nunca se borra solo y se queda arriba, y con Alt+1 a Alt+9 pegas los nueve primeros sin mirar. Dale a un fijado su propio atajo y se pega desde cualquier aplicación, sin abrir Wincy.",
+        body: "Ctrl+P fija un elemento. Lo fijado nunca se borra solo y se queda arriba, y con Alt+1 a Alt+9 pegas los nueve primeros sin mirar. Agrupa tus fijados en colecciones con nombre, como Trabajo, y dale a un fijado su propio atajo para pegarlo desde cualquier aplicación sin abrir Wincy.",
       },
       {
         fragment: "plain",
@@ -145,7 +145,7 @@ const es: Dict = {
         fragment: "preview",
         keys: ["Ctrl+Espacio"],
         title: "Muestra el elemento completo",
-        body: "El elemento seleccionado se abre entero junto a la paleta: código con sus saltos de línea, textos largos, imágenes y colores con sus valores HEX, RGB y HSL.",
+        body: "El elemento seleccionado se abre entero junto a la paleta: código coloreado con sus saltos de línea, textos largos, imágenes ajustadas o a tamaño real, enlaces, archivos y colores con sus valores HEX, RGB y HSL.",
       },
     ],
   },
@@ -155,18 +155,19 @@ const es: Dict = {
     typeLabel: "Escribe",
     rows: [
       { keys: ["Alt+V"], action: "Abrir Wincy desde cualquier aplicación (puedes cambiarlo)" },
-      { keys: [], action: "Filtrar la lista con búsqueda difusa; añade app:chrome para ver solo lo que vino de Chrome" },
+      { keys: [], action: "Filtrar la lista con búsqueda difusa; añade app:chrome para ver solo lo que vino de Chrome, o in:trabajo para una colección" },
       { keys: ["↑", "↓", "Re Pág", "Av Pág", "Inicio", "Fin"], action: "Mover la selección" },
       { keys: ["Intro"], action: "Pegar" },
       { keys: ["Mayús+Intro"], action: "Pegar sin formato" },
       { keys: ["Alt+1–9"], action: "Pegar uno de los nueve primeros elementos (los fijados van primero)" },
-      { keys: ["Ctrl+K"], action: "Acciones rápidas: cambiar mayúsculas, formatear JSON, decodificar Base64 o una URL, abrir un enlace, guardar como plantilla" },
+      { keys: ["Ctrl+Clic", "Mayús+Clic", "Ctrl+Intro", "Mayús+↑", "Mayús+↓", "Ctrl+A"], action: "Seleccionar varios elementos para pegarlos como un solo texto, fijarlos, eliminarlos o moverlos juntos" },
+      { keys: ["Ctrl+K"], action: "Acciones rápidas: cambiar mayúsculas, formatear JSON, decodificar Base64 o una URL, abrir un enlace, guardar como plantilla, mover a una colección" },
       { keys: ["Ctrl+P"], action: "Fijar o dejar de fijar" },
       { keys: ["Ctrl+Supr"], action: "Eliminar el elemento" },
       { keys: ["Tab", "Mayús+Tab"], action: "Cambiar el filtro de tipo: todo, texto, enlaces, colores, código, imágenes, archivos, plantillas" },
       { keys: ["Ctrl+Espacio"], action: "Mostrar u ocultar la vista previa" },
       { keys: ["Ctrl+,"], action: "Abrir los ajustes" },
-      { keys: ["Esc"], action: "Borrar la búsqueda o, si ya está vacía, cerrar Wincy" },
+      { keys: ["Esc"], action: "Quitar la selección, después borrar la búsqueda y después salir de un filtro de tipo vacío; si no hay nada de eso, cerrar Wincy" },
     ],
   },
   privacy: {
@@ -206,6 +207,8 @@ const es: Dict = {
       ["Texto en imágenes", "Se puede buscar, con el OCR que trae Windows", "No"],
       ["Pegado rápido", "Alt+1 … Alt+9", "No"],
       ["Filtros por tipo", "Texto, enlaces, colores, código, imágenes, archivos", "No"],
+      ["Colecciones", "Grupos con nombre para tus fijados, con el filtro de búsqueda in:", "No"],
+      ["Varios elementos a la vez", "Selecciónalos y pégalos, fíjalos, elimínalos o muévelos juntos", "No"],
       ["Plantillas", "Sí, con variables de fecha, hora y portapapeles", "No"],
       ["Acciones rápidas", "Cambiar mayúsculas, formatear JSON, codificar o decodificar Base64 y URL", "No"],
       ["Exportar e importar", "A un archivo en tu PC", "No"],
@@ -263,7 +266,7 @@ const es: Dict = {
       },
       {
         q: "¿Dónde se guarda mi historial?",
-        a: "En una base de datos SQLite dentro de tu perfil de usuario de Windows, en la carpeta de datos de Wincy. Las imágenes copiadas se guardan ahí como archivos PNG. En Ajustes hay un botón que abre la carpeta en el Explorador de archivos. La versión portable lo guarda todo en una carpeta data junto a wincy.exe.",
+        a: "En una base de datos SQLite dentro de tu perfil de usuario de Windows, en la carpeta de datos de Wincy. Las imágenes copiadas se guardan ahí como archivos PNG, junto a un icono pequeño de cada aplicación desde la que copiaste. En Ajustes hay un botón que abre la carpeta en el Explorador de archivos. La versión portable lo guarda todo en una carpeta data junto a wincy.exe.",
       },
       {
         q: "¿Puedo hacer una copia del historial o llevármelo a otro PC?",
@@ -279,7 +282,7 @@ const es: Dict = {
       },
       {
         q: "¿Funciona en Windows 10?",
-        a: "Sí. Wincy está hecho con Rust y Tauri sobre el WebView2 que ya trae Windows, y se integra bien en los dos: Mica en Windows 11 y Acrílico en Windows 10, con tema claro y oscuro y el color de énfasis que elijas.",
+        a: "Sí. Wincy está hecho con Rust y Tauri sobre el WebView2 que ya trae Windows, y se integra bien en los dos: Mica en Windows 11 y Acrílico en Windows 10, con tema claro y oscuro, el color de énfasis que elijas y un estilo Cristal translúcido opcional.",
       },
       {
         q: "¿Cómo se actualiza?",
