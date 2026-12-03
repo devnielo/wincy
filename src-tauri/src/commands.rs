@@ -256,8 +256,12 @@ pub async fn set_clips_collection(
     ids: Vec<i64>,
     collection_id: Option<i64>,
 ) -> Res<()> {
-    db::set_collection(&app.state::<AppState>().db.lock().unwrap(), &ids, collection_id)
-        .map_err(|_| "Collection not found")?;
+    db::set_collection(
+        &app.state::<AppState>().db.lock().unwrap(),
+        &ids,
+        collection_id,
+    )
+    .map_err(|_| "Collection not found")?;
     changed(&app);
     Ok(())
 }

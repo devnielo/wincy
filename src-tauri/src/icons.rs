@@ -137,8 +137,8 @@ unsafe fn pixels(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
 /// BGRA → RGBA. Icons without an alpha channel (all zero) take their transparency from the
 /// mask instead, where white means transparent.
 fn to_rgba(mut color: Vec<u8>, mask: Option<&[u8]>) -> Vec<u8> {
-    let has_alpha = color.chunks_exact(4).any(|p| p[3] != 0);
-    for (i, p) in color.chunks_exact_mut(4).enumerate() {
+    let has_alpha = color.as_chunks::<4>().0.iter().any(|p| p[3] != 0);
+    for (i, p) in color.as_chunks_mut::<4>().0.iter_mut().enumerate() {
         p.swap(0, 2);
         if !has_alpha {
             let transparent = mask.and_then(|m| m.get(i * 4)).is_some_and(|&v| v != 0);
@@ -162,7 +162,10 @@ mod tests {
     fn icons_without_alpha_use_the_mask() {
         let bgra = vec![1, 2, 3, 0, 4, 5, 6, 0];
         let mask = [0, 0, 0, 0, 255, 255, 255, 0];
-        assert_eq!(to_rgba(bgra.clone(), Some(&mask)), [3, 2, 1, 255, 6, 5, 4, 0]);
+        assert_eq!(
+            to_rgba(bgra.clone(), Some(&mask)),
+            [3, 2, 1, 255, 6, 5, 4, 0]
+        );
         assert_eq!(to_rgba(bgra, None), [3, 2, 1, 255, 6, 5, 4, 255]);
     }
 

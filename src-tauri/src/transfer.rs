@@ -104,10 +104,17 @@ pub fn export(app: &AppHandle, path: &str, include_images: bool) -> Result<Expor
     let state = app.state::<AppState>();
     let (clips, snippets, collections) = {
         let conn = state.db.lock().unwrap();
-        (export_clips(&conn), db::snippets(&conn), collection_names(&conn))
+        (
+            export_clips(&conn),
+            db::snippets(&conn),
+            collection_names(&conn),
+        )
     };
-    let (clips, snippets, collections) =
-        (clips.map_err(err)?, snippets.map_err(err)?, collections.map_err(err)?);
+    let (clips, snippets, collections) = (
+        clips.map_err(err)?,
+        snippets.map_err(err)?,
+        collections.map_err(err)?,
+    );
     let images = include_images.then_some(state.images_dir.as_path());
     let result = write_file(&path, clips, &snippets, &collections, images)
         .map_err(|e| format!("Could not write the file: {e}"))?;
@@ -655,8 +662,7 @@ mod tests {
         let clips = export_clips(&src).unwrap();
         let snippets = db::snippets(&src).unwrap();
         let names = collection_names(&src).unwrap();
-        let written =
-            write_file(&path, clips, &snippets, &names, Some(&src_dir.images())).unwrap();
+        let written = write_file(&path, clips, &snippets, &names, Some(&src_dir.images())).unwrap();
         assert_eq!(
             written,
             ExportResult {
@@ -685,8 +691,16 @@ mod tests {
         assert!(url.pinned && url.has_html);
         assert_eq!(url.shortcut.as_deref(), Some("Alt+Shift+M"));
         assert_eq!(collection_names(&dst).unwrap(), ["WORK", "Empty"]);
-        assert_eq!(url.collection_id, db::find_collection(&dst, "work").unwrap());
-        assert!(clips.iter().filter(|c| c.kind != "url").all(|c| c.collection_id.is_none()));
+        assert_eq!(
+            url.collection_id,
+            db::find_collection(&dst, "work").unwrap()
+        );
+        assert!(
+            clips
+                .iter()
+                .filter(|c| c.kind != "url")
+                .all(|c| c.collection_id.is_none())
+        );
         assert_eq!((url.created_at, url.updated_at, url.use_count), (10, 20, 3));
         assert_eq!(url.source_app.as_deref(), Some("chrome.exe"));
         let image = clips.iter().find(|c| c.kind == "image").unwrap();
@@ -858,7 +872,10 @@ mod tests {
             ok.replace("wincy-export", "other"),
             ok.replace(r#""version":1"#, r#""version":3"#),
             ok.replace(r#""version":1"#, r#""version":0"#),
-            ok.replace(r#""exportedAt":5"#, r#""exportedAt":5,"collections":"Work""#),
+            ok.replace(
+                r#""exportedAt":5"#,
+                r#""exportedAt":5,"collections":"Work""#,
+            ),
             ok.replace(r#""exportedAt":5"#, r#""exportedAt":5,"extra":1"#),
             ok.replace(r#""useCount":0"#, r#""useCount":"zero""#),
             ok.replace(r#""useCount":0"#, r#""useCount":0,"evil":true"#),
@@ -880,14 +897,26 @@ mod tests {
             ],
             "",
         )
-        .replace(r#""version":1"#, r#""version":2,"collections":["Listed", ""]"#);
+        .replace(
+            r#""version":1"#,
+            r#""version":2,"collections":["Listed", ""]"#,
+        );
         assert_eq!(import(&mut conn, &v2, &dir).unwrap().added, 3);
         assert_eq!(collection_names(&conn).unwrap(), ["Listed", "New"]);
         let clips = db::list(&conn, &dir.images(), 10).unwrap();
         let get = |t: &str| clips.iter().find(|c| c.preview == t).unwrap();
-        assert_eq!(get("in").collection_id, db::find_collection(&conn, "new").unwrap());
-        assert_eq!((get("loose").pinned, get("loose").collection_id), (false, None));
-        assert_eq!((get("blank").pinned, get("blank").collection_id), (true, None));
+        assert_eq!(
+            get("in").collection_id,
+            db::find_collection(&conn, "new").unwrap()
+        );
+        assert_eq!(
+            (get("loose").pinned, get("loose").collection_id),
+            (false, None)
+        );
+        assert_eq!(
+            (get("blank").pinned, get("blank").collection_id),
+            (true, None)
+        );
         // Errors never echo file contents.
         let e = import(
             &mut conn,

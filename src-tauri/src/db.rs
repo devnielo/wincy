@@ -699,7 +699,11 @@ pub fn find_collection(conn: &Connection, name: &str) -> Result<Option<i64>> {
 }
 
 /// Adds a collection at the end (`id = None`) or renames one. `None` when the id does not exist.
-pub fn save_collection(conn: &Connection, id: Option<i64>, name: &str) -> Result<Option<Collection>> {
+pub fn save_collection(
+    conn: &Connection,
+    id: Option<i64>,
+    name: &str,
+) -> Result<Option<Collection>> {
     match id {
         None => conn.query_row(
             &format!(
@@ -793,13 +797,24 @@ mod tests {
             upsert(&conn, &text_clip(h)).unwrap();
         }
         let all = list(&conn, Path::new("x"), 2000).unwrap();
-        let id = |h: &str| all.iter().find(|c| c.preview == format!("text {h}")).unwrap().id;
+        let id = |h: &str| {
+            all.iter()
+                .find(|c| c.preview == format!("text {h}"))
+                .unwrap()
+                .id
+        };
 
         assert_eq!(set_pinned(&conn, &[id("a"), id("b")], true).unwrap(), 2);
         set_clip_shortcut(&conn, id("a"), Some("Alt+Shift+M")).unwrap();
         // Pinning again is not a toggle; unpinning drops the shortcut.
         set_pinned(&conn, &[id("a"), id("c")], true).unwrap();
-        let pinned = |h: &str| get(&conn, id(h), Path::new("x")).unwrap().unwrap().summary.pinned;
+        let pinned = |h: &str| {
+            get(&conn, id(h), Path::new("x"))
+                .unwrap()
+                .unwrap()
+                .summary
+                .pinned
+        };
         assert!(pinned("a") && pinned("b") && pinned("c") && !pinned("d"));
         set_pinned(&conn, &[id("a")], false).unwrap();
         assert!(!pinned("a"));
@@ -812,8 +827,15 @@ mod tests {
         let mut texts: Vec<_> = left.iter().map(|c| c.preview.as_str()).collect();
         texts.sort_unstable();
         assert_eq!(texts, ["text a", "text c"]);
-        assert!(search(&conn, Path::new("x"), "b", 10, 2000).unwrap().is_empty());
-        assert_eq!(search(&conn, Path::new("x"), "c", 10, 2000).unwrap().len(), 1);
+        assert!(
+            search(&conn, Path::new("x"), "b", 10, 2000)
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(
+            search(&conn, Path::new("x"), "c", 10, 2000).unwrap().len(),
+            1
+        );
     }
 
     #[test]
@@ -1154,7 +1176,11 @@ mod tests {
         let clips = list(&conn, x, 2000).unwrap();
         assert_eq!(clips.len(), 3);
         assert!(clips.iter().all(|c| c.collection_id.is_none()));
-        assert!(clips.iter().any(|c| c.pinned && c.preview == "fn debounce() {}"));
+        assert!(
+            clips
+                .iter()
+                .any(|c| c.pinned && c.preview == "fn debounce() {}")
+        );
         assert_eq!(search(&conn, x, "cafe", 10, 2000).unwrap().len(), 1);
         assert!(collections(&conn).unwrap().is_empty());
         // Running the step again (downgrade and back) keeps collections and their clips.
@@ -1167,7 +1193,12 @@ mod tests {
         // v0.3 opened this database and unpinned the clip: it must not stay in the collection.
         conn.execute("UPDATE clips SET pinned = 0", []).unwrap();
         migrate(&conn).unwrap();
-        assert!(list(&conn, x, 2000).unwrap().iter().all(|c| c.collection_id.is_none()));
+        assert!(
+            list(&conn, x, 2000)
+                .unwrap()
+                .iter()
+                .all(|c| c.collection_id.is_none())
+        );
     }
 
     #[test]
@@ -1176,8 +1207,11 @@ mod tests {
         migrate(&conn).unwrap();
         for (n, h) in ["a", "b", "c", "d"].into_iter().enumerate() {
             upsert(&conn, &text_clip(h)).unwrap();
-            conn.execute("UPDATE clips SET updated_at = ?2 WHERE hash = ?1", params![h, n as i64])
-                .unwrap();
+            conn.execute(
+                "UPDATE clips SET updated_at = ?2 WHERE hash = ?1",
+                params![h, n as i64],
+            )
+            .unwrap();
         }
         let x = Path::new("x");
         let id = |h: &str| -> i64 {
@@ -1213,7 +1247,9 @@ mod tests {
         assert!(set_collection(&conn, &[id("d")], Some(999)).is_err());
 
         // Renaming keeps the place; unpinning leaves the collection, in both commands.
-        let renamed = save_collection(&conn, Some(home.id), "Home").unwrap().unwrap();
+        let renamed = save_collection(&conn, Some(home.id), "Home")
+            .unwrap()
+            .unwrap();
         assert_eq!((renamed.id, renamed.position), (home.id, 0));
         assert!(save_collection(&conn, Some(999), "x").unwrap().is_none());
         toggle_pin(&conn, id("a")).unwrap();
